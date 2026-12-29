@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import errors
 
-from mlh import api, llm
+from mlh import api, llm, supabase
 from mlh.ingestion.chunker import validate_chunks
 from mlh.search import LawSearchIndex
 from mlh.security import RateLimiter
@@ -107,7 +107,8 @@ def test_api_home_health_and_identity() -> None:
     assert "Lucii" in home.text and "15100" in home.text
     assert home.headers.get("x-content-type-options") == "nosniff"
 
-    assert client.get("/health").json() == {"status": "ok"}
+    health_body = client.get("/health").json()
+    assert health_body["status"] == "ok" and "auth_enabled" in health_body
 
     ident = client.post("/ask", json={"question": "who are you", "language": "en"})
     assert ident.status_code == 200
@@ -197,3 +198,96 @@ def test_upload_endpoint_mocked_and_rate_limit() -> None:
             for _ in range(5)
         ]
     assert statuses[-1] == 429
+
+
+def test_supabase_schema_security_and_limits() -> None:
+    sql = Path("supabase/schema.sql").read_text(encoding="utf-8")
+    assert "enable row level security" in sql.lower()
+    assert "on delete cascade" in sql.lower()
+    assert "pg_advisory_xact_lock" in sql
+    assert "chat_count >= 10" in sql
+    assert "q_count >= 20" in sql
+    assert "Delete a chat to start a new one" in sql
+    assert "service_role" not in sql.lower()
+
+
+def test_auth_access_checks_and_guest_mode() -> None:
+    client = TestClient(api.app)
+    assert client.get("/chats").status_code == 401
+    assert client.get("/chats/abc").status_code == 401
+    assert client.delete("/chats/abc").status_code == 401
+    assert client.get("/auth/me").status_code == 401
+
+    with patch.object(supabase, "verify_user", side_effect=supabase.SupabaseError("Invalid token", 401)):
+        res = client.post(
+            "/ask",
+            json={"question": "What is theft under BNS 303?", "language": "en"},
+            headers={"Authorization": "Bearer bad-token"},
+        )
+    assert res.status_code == 401
+
+    # Guest mode works and never calls Supabase DB.
+    fake_client = MagicMock()
+    ok = MagicMock()
+    ok.output_text = "Theft is defined under BNS 303."
+    fake_client.interactions.create.return_value = ok
+    with (
+        patch.object(llm, "_get_client", return_value=fake_client),
+        patch.object(supabase, "create_chat") as mock_create,
+        patch.object(supabase, "add_message") as mock_add,
+    ):
+        res = client.post(
+            "/ask",
+            json={
+                "question": "What is theft under BNS 303?",
+                "language": "en",
+                "history": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}],
+            },
+        )
+    assert res.status_code == 200
+    assert res.json()["chat_id"] is None
+    mock_create.assert_not_called()
+    mock_add.assert_not_called()
+    prompt_sent = fake_client.interactions.create.call_args.kwargs["input"]
+    assert "<conversation>" in prompt_sent and "User: hi" in prompt_sent
+
+
+def test_chat_and_question_limits_and_rls_isolation() -> None:
+    client = TestClient(api.app)
+    headers = {"Authorization": "Bearer valid-user-token"}
+    fake_user = {"id": "user-1", "email": "u1@example.com"}
+
+    # 10-chat limit blocks before calling Gemma.
+    with (
+        patch.object(supabase, "verify_user", return_value=fake_user),
+        patch.object(supabase, "count_chats", return_value=10),
+        patch.object(llm, "_get_client") as mock_llm,
+    ):
+        res = client.post("/ask", json={"question": "BNSS 35?", "language": "en"}, headers=headers)
+    assert res.status_code == 409
+    assert "Delete a chat to start a new one" in res.json()["detail"]
+    mock_llm.assert_not_called()
+
+    # 20-question limit blocks before calling Gemma.
+    with (
+        patch.object(supabase, "verify_user", return_value=fake_user),
+        patch.object(supabase, "get_chat", return_value={"id": "c1", "user_id": "user-1", "title": "First"}),
+        patch.object(supabase, "count_user_questions", return_value=20),
+        patch.object(llm, "_get_client") as mock_llm,
+    ):
+        res = client.post(
+            "/ask",
+            json={"question": "Another question about BNSS 35?", "language": "en", "chat_id": "c1"},
+            headers=headers,
+        )
+    assert res.status_code == 409
+    assert "20-question" in res.json()["detail"]
+    mock_llm.assert_not_called()
+
+    # Cross-user chat access returns 404 (RLS hides other user's rows).
+    with (
+        patch.object(supabase, "verify_user", return_value=fake_user),
+        patch.object(supabase, "get_chat", side_effect=supabase.SupabaseError("Chat not found.", 404)),
+    ):
+        assert client.get("/chats/other-users-chat", headers=headers).status_code == 404
+        assert client.delete("/chats/other-users-chat", headers=headers).status_code == 404

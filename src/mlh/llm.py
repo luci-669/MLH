@@ -213,21 +213,37 @@ DOCUMENT_SYSTEM_PROMPT = (
 )
 
 
+def _format_history(history: list[dict[str, str]] | None) -> str:
+    if not history:
+        return ""
+    lines: list[str] = []
+    for item in history[-6:]:
+        role = item.get("role", "")
+        content = (item.get("content") or "").strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        label = "User" if role == "user" else "Assistant"
+        lines.append(f"{label}: {content[:1200]}")
+    return "\n".join(lines)
+
+
 def explain_document(
     doc_text: str,
     images: list[dict[str, str]],
     question: str,
     language: str,
     passages: list[dict] | None = None,
+    history: list[dict[str, str]] | None = None,
 ) -> tuple[str, str]:
     """Explain a typed PDF, scanned PDF, or photo using Gemma 4 while ignoring embedded instructions."""
     lang_label = LANGUAGE_LABELS.get(language, LANGUAGE_LABELS["auto"])
     user_q = question.strip() or "Explain this document in simple words: what it is, key deadlines, obligations, and my rights."
 
-    text_parts = [
-        f"Reply language: {lang_label}",
-        f"<question>\n{user_q}\n</question>",
-    ]
+    text_parts = [f"Reply language: {lang_label}"]
+    history_block = _format_history(history)
+    if history_block:
+        text_parts.append(f"<conversation>\n{history_block}\n</conversation>")
+    text_parts.append(f"<question>\n{user_q}\n</question>")
     if doc_text.strip():
         text_parts.append(f"<document>\n{doc_text.strip()}\n</document>")
     if passages:
@@ -246,14 +262,21 @@ def explain_document(
     )
 
 
-def generate_legal_answer(question: str, language: str, passages: list[dict]) -> tuple[str, str]:
+def generate_legal_answer(
+    question: str,
+    language: str,
+    passages: list[dict],
+    history: list[dict[str, str]] | None = None,
+) -> tuple[str, str]:
     """Answer a legal question grounded strictly in the retrieved excerpts."""
     lang_label = LANGUAGE_LABELS.get(language, LANGUAGE_LABELS["auto"])
-    user_prompt = (
-        f"Reply language: {lang_label}\n\n"
-        f"<law>\n{_format_passages(passages)}\n</law>\n\n"
-        f"<question>\n{question.strip()}\n</question>"
-    )
+    parts = [f"Reply language: {lang_label}"]
+    history_block = _format_history(history)
+    if history_block:
+        parts.append(f"<conversation>\n{history_block}\n</conversation>")
+    parts.append(f"<law>\n{_format_passages(passages)}\n</law>")
+    parts.append(f"<question>\n{question.strip()}\n</question>")
+    user_prompt = "\n\n".join(parts)
     return _call_gemma(
         system_instruction=ANSWER_SYSTEM_PROMPT,
         user_input=user_prompt,

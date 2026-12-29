@@ -1,6 +1,6 @@
 # HANDOFF — Know Your Rights (Lucii)
 
-Last updated: after UI redesign & Gemma 503 retry update.
+Last updated: on branch `auth` — Supabase Auth + saved chats complete.
 
 ## Done
 - **Task 1 (`7a54d7d`):**
@@ -23,13 +23,20 @@ Last updated: after UI redesign & Gemma 503 retry update.
   - `src/mlh/security.py`: bounded per-IP sliding-window rate limits (`/ask`: 15/min, `/upload`: 5/min), body size guards (`/ask`: 16 KB, `/upload`: 6 MB), security headers (`nosniff`, `DENY`, `no-referrer`).
   - `tests/test_app.py` (`pytest` + `httpx` dev deps): chunking counts/spot checks, search whole-vs-split, upload validation/limits, rate limiter, `GET /`, identity, mocked Gemma 503 fail-fast, mocked `/upload` injection guard & 429.
   - Honest `README.md`.
-- **UI redesign & Gemma 503 retries (this commit):**
-  - `src/mlh/static/index.html`: single self-contained calm light-theme redesign (white + `#0B1F4D` navy + `#eef2f8` bot bubbles, locked light `color-scheme`, Noto Sans EN/HI/GU), bottom-anchored chat with smart auto-scroll & long-answer top-reveal, fixed keyboard-safe composer, floating inline SVG robot welcome screen with 3 example chips, fade/slide/typing-dot motion respecting `prefers-reduced-motion`, citations, `15100`/`112` note, and `textContent`-only rendering.
+- **UI redesign & Gemma 503 retries (`65c264e`, `86fd6a0`):**
+  - `src/mlh/static/index.html`: full-window modern chat layout (navy `#0B1F4D` left sidebar / mobile slide-in drawer, centered 800px column, floating composer sliding from hero to bottom, unboxed answers with citations & Copy button).
   - `src/mlh/llm.py`: `/ask` and `/upload` retry Gemma 4 only on HTTP 503 (`gemma-4-26b-a4b-it` → `gemma-4-31b-it`, wait 5s, repeat, wait 15s, repeat; 90s per call, 180s total; query rewrite stays single-round).
-  - `tests/test_app.py`: updated for 503 retry schedule on `/ask` and `/upload`.
+- **Supabase accounts & saved chats (branch `auth`):**
+  - `supabase/schema.sql`: `chats` and `messages` tables, `ON DELETE CASCADE`, strict RLS policies (own data only), concurrency-safe `pg_advisory_xact_lock` triggers for 10 chats/user and 20 user questions/chat, `updated_at` bump trigger. No `service_role`.
+  - `src/mlh/supabase.py`: stdlib HTTP client for Supabase Auth + PostgREST using only `SUPABASE_URL` and `SUPABASE_ANON_KEY`; always forwards the user's Bearer token for DB calls.
+  - `src/mlh/api.py`: `/auth/signup`, `/auth/signin`, `/auth/refresh`, `/auth/signout`, `/auth/me`, `/chats`, `/chats/{chat_id}` (`GET`/`DELETE`), plus optional saving & server-side limit checks on `/ask` and `/upload` (never stores file bytes; passes last 6 messages for follow-ups; existing rate limits kept).
+  - `src/mlh/llm.py`: optional `history` (last 6 messages) inside `<conversation>` for follow-ups.
+  - `src/mlh/static/index.html`: Sign in / Sign up / Sign out modal + "Continue as guest", sidebar saved chats list (newest first, delete with confirm), `3/10 chats` & `5/20 questions` counts, guest follow-up history, token refresh.
+  - `tests/test_app.py`: added tests for schema security/limits, unauthenticated 401s, invalid token 401, guest mode + history, 10-chat & 20-question limits before Gemma, and cross-user 404.
 
 ## Left
-- No code tasks left. Run live Gemma 4 QA and `docker build` when ready.
+- Run `supabase/schema.sql` in Supabase SQL Editor and set `SUPABASE_URL` + `SUPABASE_ANON_KEY` in `.env` / Render env vars.
+- Live end-to-end test of Supabase signup/signin/RLS/saved chats on branch `auth` before merging to `main`.
 
 ## How to Run
 ```bash

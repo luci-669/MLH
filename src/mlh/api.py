@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -11,6 +12,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from mlh import supabase
 from mlh.llm import (
     APP_CREATOR,
     APP_NAME,
@@ -108,11 +110,29 @@ def get_index() -> LawSearchIndex:
     return LawSearchIndex()
 
 
+class HistoryMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=4000)
+
+
+class AuthCredentials(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=6, max_length=128)
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(..., min_length=1, max_length=2048)
+
+
 class AskRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     question: str = Field(..., min_length=2, max_length=2000)
     language: Literal["auto", "en", "hi", "gu"] = "auto"
+    chat_id: str | None = Field(default=None, max_length=64)
+    history: list[HistoryMessage] = Field(default_factory=list, max_length=6)
 
 
 class Citation(BaseModel):
@@ -134,6 +154,10 @@ class AskResponse(BaseModel):
     model: str
     language: str
     note: str = LEGAL_NOTE
+    chat_id: str | None = None
+    chat_title: str | None = None
+    chat_count: int | None = None
+    question_count: int | None = None
 
 
 class UploadResponse(BaseModel):
@@ -144,11 +168,224 @@ class UploadResponse(BaseModel):
     model: str
     language: str
     note: str = LEGAL_NOTE
+    chat_id: str | None = None
+    chat_title: str | None = None
+    chat_count: int | None = None
+    question_count: int | None = None
+
+
+def _bearer_token(request: Request) -> str | None:
+    auth = request.headers.get("authorization", "").strip()
+    if not auth:
+        return None
+    parts = auth.split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+        raise HTTPException(status_code=401, detail="Invalid authorization header.")
+    return parts[1].strip()
+
+
+def _require_user(request: Request) -> tuple[str, dict]:
+    token = _bearer_token(request)
+    if not token:
+        raise HTTPException(status_code=401, detail="Please sign in to access saved chats.")
+    try:
+        user = supabase.verify_user(token)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return token, user
+
+
+def _optional_user(request: Request) -> tuple[str, dict] | None:
+    token = _bearer_token(request)
+    if not token:
+        return None
+    try:
+        user = supabase.verify_user(token)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return token, user
+
+
+def _build_citations(passages: list[dict]) -> list[Citation]:
+    return [
+        Citation(
+            id=p["id"],
+            act_name=p["act_name"],
+            short_name=p["short_name"],
+            section=p["section"],
+            title=p["title"],
+            page_start=p["page_start"],
+            page_end=p["page_end"],
+            part=p["part"],
+            score=p["score"],
+        )
+        for p in passages
+    ]
+
+
+def _prepare_saved_chat_turn(
+    token: str,
+    user_id: str,
+    chat_id: str | None,
+    first_question: str,
+) -> tuple[dict, list[dict[str, str]], int, int]:
+    """Validate ownership/limits BEFORE calling Gemma and return (chat, history, chat_count, q_count)."""
+    try:
+        if chat_id:
+            chat = supabase.get_chat(token, chat_id)
+            q_count = supabase.count_user_questions(token, chat["id"])
+            if q_count >= supabase.MAX_QUESTIONS_PER_CHAT:
+                raise HTTPException(status_code=409, detail=supabase.QUESTION_LIMIT_MSG)
+            history = supabase.get_recent_history(token, chat["id"], limit=supabase.HISTORY_LIMIT)
+            chat_count = supabase.count_chats(token)
+            return chat, history, chat_count, q_count
+        chat_count = supabase.count_chats(token)
+        if chat_count >= supabase.MAX_CHATS_PER_USER:
+            raise HTTPException(status_code=409, detail=supabase.CHAT_LIMIT_MSG)
+        chat = supabase.create_chat(token, user_id, first_question)
+        return chat, [], chat_count + 1, 0
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+def _persist_chat_turn(
+    token: str,
+    chat_id: str,
+    user_text: str,
+    answer: str,
+    citations: list[Citation],
+) -> int:
+    try:
+        supabase.add_message(token, chat_id, "user", user_text)
+        supabase.add_message(
+            token,
+            chat_id,
+            "assistant",
+            answer,
+            citations=[c.model_dump() for c in citations],
+        )
+        return supabase.count_user_questions(token, chat_id)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> dict[str, object]:
+    return {"status": "ok", "auth_enabled": supabase.is_configured()}
+
+
+# ── Auth routes (proxied to Supabase Auth using only anon key) ────────────────
+
+@app.post("/auth/signup")
+def auth_signup(payload: AuthCredentials) -> dict:
+    try:
+        data = supabase.sign_up(payload.email, payload.password)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return {
+        "access_token": data.get("access_token"),
+        "refresh_token": data.get("refresh_token"),
+        "user": data.get("user"),
+        "needs_email_confirmation": not bool(data.get("access_token")),
+    }
+
+
+@app.post("/auth/signin")
+def auth_signin(payload: AuthCredentials) -> dict:
+    try:
+        data = supabase.sign_in(payload.email, payload.password)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return {
+        "access_token": data.get("access_token"),
+        "refresh_token": data.get("refresh_token"),
+        "user": data.get("user"),
+    }
+
+
+@app.post("/auth/refresh")
+def auth_refresh(payload: RefreshRequest) -> dict:
+    try:
+        data = supabase.refresh_session(payload.refresh_token)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return {
+        "access_token": data.get("access_token"),
+        "refresh_token": data.get("refresh_token"),
+        "user": data.get("user"),
+    }
+
+
+@app.post("/auth/signout")
+def auth_signout(request: Request) -> dict[str, str]:
+    token = _bearer_token(request)
+    if token:
+        supabase.sign_out(token)
     return {"status": "ok"}
+
+
+@app.get("/auth/me")
+def auth_me(request: Request) -> dict:
+    token, user = _require_user(request)
+    try:
+        chat_count = supabase.count_chats(token)
+    except supabase.SupabaseError:
+        chat_count = 0
+    return {
+        "user": {"id": user.get("id"), "email": user.get("email")},
+        "chat_count": chat_count,
+        "max_chats": supabase.MAX_CHATS_PER_USER,
+        "max_questions": supabase.MAX_QUESTIONS_PER_CHAT,
+    }
+
+
+# ── Saved chats routes ────────────────────────────────────────────────────────
+
+@app.get("/chats")
+def list_user_chats(request: Request) -> dict:
+    token, _ = _require_user(request)
+    try:
+        chats = supabase.list_chats(token)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return {
+        "chats": chats,
+        "chat_count": len(chats),
+        "max_chats": supabase.MAX_CHATS_PER_USER,
+        "max_questions": supabase.MAX_QUESTIONS_PER_CHAT,
+    }
+
+
+@app.get("/chats/{chat_id}")
+def get_user_chat(chat_id: str, request: Request) -> dict:
+    token, _ = _require_user(request)
+    try:
+        chat = supabase.get_chat(token, chat_id)
+        messages = supabase.list_messages(token, chat_id)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    q_count = sum(1 for m in messages if m.get("role") == "user")
+    return {
+        "chat": chat,
+        "messages": messages,
+        "question_count": q_count,
+        "max_questions": supabase.MAX_QUESTIONS_PER_CHAT,
+    }
+
+
+@app.delete("/chats/{chat_id}")
+def delete_user_chat(chat_id: str, request: Request) -> dict:
+    token, _ = _require_user(request)
+    try:
+        supabase.delete_chat(token, chat_id)
+        chat_count = supabase.count_chats(token)
+    except supabase.SupabaseError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+    return {
+        "status": "deleted",
+        "chat_count": chat_count,
+        "max_chats": supabase.MAX_CHATS_PER_USER,
+    }
 
 
 @app.post("/ask", response_model=AskResponse)
@@ -158,14 +395,37 @@ def ask(payload: AskRequest, request: Request) -> AskResponse:
     if len(question) < 2:
         raise HTTPException(status_code=400, detail="Please enter a legal question.")
 
+    auth_ctx = _optional_user(request)
+    saved_chat: dict | None = None
+    chat_count: int | None = None
+    q_count: int | None = None
+    history: list[dict[str, str]] = [m.model_dump() for m in payload.history[-supabase.HISTORY_LIMIT :]]
+
+    if auth_ctx:
+        token, user = auth_ctx
+        saved_chat, history, chat_count, q_count = _prepare_saved_chat_turn(
+            token=token,
+            user_id=user["id"],
+            chat_id=payload.chat_id,
+            first_question=question,
+        )
+
     if IDENTITY_RE.match(question):
         lang = _detect_identity_lang(question, payload.language)
+        answer = IDENTITY_REPLIES[lang]
+        citations: list[Citation] = []
+        if auth_ctx and saved_chat:
+            q_count = _persist_chat_turn(auth_ctx[0], saved_chat["id"], question, answer, citations)
         return AskResponse(
-            answer=IDENTITY_REPLIES[lang],
-            citations=[],
+            answer=answer,
+            citations=citations,
             search_query="",
             model="identity",
             language=payload.language,
+            chat_id=saved_chat["id"] if saved_chat else None,
+            chat_title=saved_chat["title"] if saved_chat else None,
+            chat_count=chat_count,
+            question_count=q_count,
         )
 
     try:
@@ -185,6 +445,7 @@ def ask(payload: AskRequest, request: Request) -> AskResponse:
             question=question,
             language=payload.language,
             passages=passages,
+            history=history,
         )
     except MissingAPIKeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -193,26 +454,20 @@ def ask(payload: AskRequest, request: Request) -> AskResponse:
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail="Unable to generate an answer right now.") from exc
 
-    citations = [
-        Citation(
-            id=p["id"],
-            act_name=p["act_name"],
-            short_name=p["short_name"],
-            section=p["section"],
-            title=p["title"],
-            page_start=p["page_start"],
-            page_end=p["page_end"],
-            part=p["part"],
-            score=p["score"],
-        )
-        for p in passages
-    ]
+    citations = _build_citations(passages)
+    if auth_ctx and saved_chat:
+        q_count = _persist_chat_turn(auth_ctx[0], saved_chat["id"], question, answer, citations)
+
     return AskResponse(
         answer=answer,
         citations=citations,
         search_query=search_query,
         model=model_used,
         language=payload.language,
+        chat_id=saved_chat["id"] if saved_chat else None,
+        chat_title=saved_chat["title"] if saved_chat else None,
+        chat_count=chat_count,
+        question_count=q_count,
     )
 
 
@@ -222,12 +477,32 @@ async def upload(
     file: UploadFile = File(...),
     question: str = Form(default=""),
     language: Literal["auto", "en", "hi", "gu"] = Form(default="auto"),
+    chat_id: str | None = Form(default=None),
+    history: str = Form(default="[]"),
 ) -> UploadResponse:
     upload_limiter.check(get_client_ip(request))
     if len(question) > 1000:
         raise HTTPException(status_code=400, detail="Question is too long (max 1000 characters).")
 
+    auth_ctx = _optional_user(request)
+    saved_chat: dict | None = None
+    chat_count: int | None = None
+    q_count: int | None = None
+    parsed_history: list[dict[str, str]] = []
+    if history.strip():
+        try:
+            raw_hist = json.loads(history)
+            if isinstance(raw_hist, list):
+                parsed_history = [
+                    {"role": item["role"], "content": str(item["content"])[:4000]}
+                    for item in raw_hist[-supabase.HISTORY_LIMIT :]
+                    if isinstance(item, dict) and item.get("role") in ("user", "assistant") and item.get("content")
+                ]
+        except Exception:  # noqa: BLE001
+            parsed_history = []
+
     raw = await file.read(MAX_UPLOAD_BYTES + 1)
+    filename = file.filename or "document"
     await file.close()
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="File exceeds the 5 MB limit.")
@@ -236,6 +511,16 @@ async def upload(
         prepared = prepare_upload(raw)
     except UploadValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    user_label = question.strip() or f"Explain attached document: {filename}"
+    if auth_ctx:
+        token, user = auth_ctx
+        saved_chat, parsed_history, chat_count, q_count = _prepare_saved_chat_turn(
+            token=token,
+            user_id=user["id"],
+            chat_id=chat_id or None,
+            first_question=user_label,
+        )
 
     # Pull matching statutory sections when the question or extracted text mentions an Act/section.
     lookup_text = f"{question} {prepared.text[:1500]}".strip()
@@ -252,6 +537,7 @@ async def upload(
             question=question,
             language=language,
             passages=passages,
+            history=parsed_history,
         )
     except MissingAPIKeyError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
@@ -260,20 +546,12 @@ async def upload(
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=502, detail="Unable to analyze document right now.") from exc
 
-    citations = [
-        Citation(
-            id=p["id"],
-            act_name=p["act_name"],
-            short_name=p["short_name"],
-            section=p["section"],
-            title=p["title"],
-            page_start=p["page_start"],
-            page_end=p["page_end"],
-            part=p["part"],
-            score=p["score"],
-        )
-        for p in passages
-    ]
+    citations = _build_citations(passages)
+    if auth_ctx and saved_chat:
+        # Never store uploaded file bytes — only the text prompt and answer.
+        stored_q = f"[Document: {filename}] {question.strip() or 'Explain this document.'}"
+        q_count = _persist_chat_turn(auth_ctx[0], saved_chat["id"], stored_q, answer, citations)
+
     return UploadResponse(
         answer=answer,
         doc_type=prepared.doc_type,
@@ -281,4 +559,8 @@ async def upload(
         citations=citations,
         model=model_used,
         language=language,
+        chat_id=saved_chat["id"] if saved_chat else None,
+        chat_title=saved_chat["title"] if saved_chat else None,
+        chat_count=chat_count,
+        question_count=q_count,
     )

@@ -201,6 +201,300 @@
     .helpline-link:hover { background: rgba(255, 255, 255, 0.2); }
     .helpline-link strong { font-weight: 700; letter-spacing: 0.02em; }
 
+    /* Account & saved chats in sidebar */
+    .sidebar-chats {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow: hidden;
+    }
+    .sidebar-chats-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .count-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: var(--navy-soft);
+      border: 1px solid var(--navy-border);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+    .chat-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding-right: 2px;
+    }
+    .chat-list-empty {
+      font-size: 0.78rem;
+      color: var(--navy-muted);
+      padding: 6px 4px;
+      line-height: 1.4;
+    }
+    .chat-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 10px;
+      padding: 2px;
+      transition: background 0.15s ease;
+    }
+    .chat-item:hover { background: var(--navy-soft); }
+    .chat-item.active { background: rgba(255, 255, 255, 0.22); }
+    .chat-open-btn {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      background: transparent;
+      color: #ffffff;
+      font-family: var(--font);
+      font-size: 0.84rem;
+      font-weight: 500;
+      text-align: left;
+      padding: 8px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chat-del-btn {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--navy-muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chat-del-btn:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+    .chat-del-btn svg { width: 14px; height: 14px; }
+
+    .account-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--navy-border);
+    }
+    .account-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .account-email {
+      min-width: 0;
+      font-size: 0.78rem;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .account-btn {
+      width: 100%;
+      min-height: 38px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--navy-border);
+      background: #ffffff;
+      color: var(--navy);
+      font-family: var(--font);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .account-btn.secondary {
+      width: auto;
+      min-height: 30px;
+      padding: 4px 10px;
+      background: var(--navy-soft);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .account-btn:hover { opacity: 0.92; }
+    .guest-hint {
+      font-size: 0.73rem;
+      color: var(--navy-muted);
+      text-align: center;
+    }
+
+    .question-count-bar {
+      display: none;
+      justify-content: flex-end;
+      margin-bottom: 6px;
+      padding: 0 4px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .question-count-bar.show { display: flex; }
+
+    /* Auth modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 31, 77, 0.5);
+      z-index: 40;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: 0 16px 48px rgba(11, 31, 77, 0.22);
+      padding: 24px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1.25rem;
+      color: var(--navy);
+      font-weight: 700;
+    }
+    .modal-head p {
+      margin: 3px 0 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .modal-close {
+      border: none;
+      background: var(--surface-soft);
+      color: var(--navy);
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+    }
+    .auth-tab {
+      min-height: 36px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-tab.active {
+      background: #ffffff;
+      color: var(--navy);
+      box-shadow: var(--shadow-sm);
+    }
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .auth-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .auth-field label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--navy);
+    }
+    .auth-field input {
+      min-height: 42px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-family: var(--font);
+      font-size: 0.94rem;
+    }
+    .auth-field input:focus {
+      outline: none;
+      border-color: var(--navy);
+    }
+    .auth-msg {
+      display: none;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      line-height: 1.4;
+    }
+    .auth-msg.error {
+      display: block;
+      background: var(--err-bg);
+      color: var(--err-ink);
+      border: 1px solid var(--err-line);
+    }
+    .auth-msg.ok {
+      display: block;
+      background: #eef6ff;
+      color: var(--navy);
+      border: 1px solid #bfdbfe;
+    }
+    .auth-submit {
+      min-height: 44px;
+      border: none;
+      border-radius: 12px;
+      background: var(--navy);
+      color: #ffffff;
+      font-family: var(--font);
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .auth-submit:hover { background: var(--navy-hover); }
+    .auth-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+    .auth-guest-btn {
+      min-height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--navy);
+      font-family: var(--font);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .auth-guest-btn:hover { background: var(--surface-soft); }
+
     .backdrop {
       display: none;
       position: fixed;
@@ -776,7 +1070,30 @@
         </select>
       </div>
 
-      <div class="sidebar-footer">
+      <div class="sidebar-chats" id="sidebarChats">
+        <div class="sidebar-chats-head">
+          <span class="sidebar-label">Saved chats</span>
+          <span class="count-badge" id="chatCountBadge">0/10 chats</span>
+        </div>
+        <div class="chat-list" id="chatList">
+          <div class="chat-list-empty" id="chatListEmpty">Sign in to save up to 10 chats.</div>
+        </div>
+      </div>
+
+      <div class="account-box" id="accountBox">
+        <div id="signedOutView">
+          <button type="button" class="account-btn" id="openAuthBtn">Sign in / Sign up</button>
+          <div class="guest-hint" id="guestHint">Guest mode: chats are not saved</div>
+        </div>
+        <div id="signedInView" hidden>
+          <div class="account-row">
+            <span class="account-email" id="accountEmail"></span>
+            <button type="button" class="account-btn secondary" id="signOutBtn">Sign out</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer" style="margin-top: 0;">
         <p>General legal information, <strong>not legal advice</strong>. Covers BNSS, BNS, Consumer Protection Act &amp; RTI.</p>
         <div class="helplines">
           <a class="helpline-link" href="tel:15100">
@@ -838,6 +1155,9 @@
         </section>
 
         <div class="composer-dock">
+          <div class="question-count-bar" id="questionCountBar">
+            <span id="questionCountText">0/20 questions</span>
+          </div>
           <div class="composer-box">
             <div class="file-preview" id="filePreview">
               <span id="fileName"></span>
@@ -885,9 +1205,45 @@
     </div>
   </div>
 
+  <!-- Sign in / Sign up modal -->
+  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="authTitle">Welcome to Lucii</h2>
+          <p>Sign in to save your chats across devices.</p>
+        </div>
+        <button type="button" class="modal-close" id="closeAuthBtn" aria-label="Close sign in dialog">&times;</button>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabSignIn" role="tab" aria-selected="true">Sign in</button>
+        <button type="button" class="auth-tab" id="tabSignUp" role="tab" aria-selected="false">Sign up</button>
+      </div>
+
+      <form class="auth-form" id="authForm">
+        <div class="auth-field">
+          <label for="authEmail">Email</label>
+          <input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com" required />
+        </div>
+        <div class="auth-field">
+          <label for="authPassword">Password</label>
+          <input type="password" id="authPassword" autocomplete="current-password" minlength="6" placeholder="At least 6 characters" required />
+        </div>
+        <div class="auth-msg" id="authMsg" role="alert"></div>
+        <button type="submit" class="auth-submit" id="authSubmitBtn">Sign in</button>
+      </form>
+
+      <button type="button" class="auth-guest-btn" id="guestBtn">Continue as guest</button>
+    </div>
+  </div>
+
   <script>
     const MAX_BYTES = 5 * 1024 * 1024;
     const MAX_TEXTAREA_HEIGHT = 132;
+    const MAX_CHATS = 10;
+    const MAX_QUESTIONS = 20;
+    const SESSION_KEY = "lucii_auth_session";
 
     const app = document.getElementById("app");
     const chat = document.getElementById("chat");
@@ -911,10 +1267,38 @@
     const closeDrawerBtn = document.getElementById("closeDrawerBtn");
     const backdrop = document.getElementById("backdrop");
 
+    // Auth & saved chat UI elements
+    const chatListEl = document.getElementById("chatList");
+    const chatCountBadge = document.getElementById("chatCountBadge");
+    const questionCountBar = document.getElementById("questionCountBar");
+    const questionCountText = document.getElementById("questionCountText");
+    const signedOutView = document.getElementById("signedOutView");
+    const signedInView = document.getElementById("signedInView");
+    const accountEmailEl = document.getElementById("accountEmail");
+    const openAuthBtn = document.getElementById("openAuthBtn");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const guestHint = document.getElementById("guestHint");
+    const authModal = document.getElementById("authModal");
+    const closeAuthBtn = document.getElementById("closeAuthBtn");
+    const tabSignIn = document.getElementById("tabSignIn");
+    const tabSignUp = document.getElementById("tabSignUp");
+    const authForm = document.getElementById("authForm");
+    const authEmailEl = document.getElementById("authEmail");
+    const authPasswordEl = document.getElementById("authPassword");
+    const authSubmitBtn = document.getElementById("authSubmitBtn");
+    const authMsgEl = document.getElementById("authMsg");
+    const guestBtn = document.getElementById("guestBtn");
+
     let selectedFile = null;
     let busy = false;
     let isEmpty = true;
     let stickToBottom = true;
+    let authMode = "signin";
+    let session = null; // { access_token, refresh_token, user: { id, email } }
+    let activeChatId = null;
+    let chatCount = 0;
+    let questionCount = 0;
+    let localHistory = []; // Used for guest mode follow-ups (last 6 messages)
 
     function isNearBottom() {
       return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 80;
@@ -968,6 +1352,10 @@
       closeDrawer();
       isEmpty = true;
       stickToBottom = true;
+      activeChatId = null;
+      questionCount = 0;
+      localHistory = [];
+      updateCountsUI();
       chatInner.replaceChildren();
       setFile(null);
       questionEl.value = "";
@@ -975,7 +1363,306 @@
       welcome.classList.remove("hidden", "leaving");
       chipsWrap.classList.remove("hidden", "leaving");
       app.classList.add("is-empty");
+      highlightActiveChat();
       questionEl.focus();
+    }
+
+    // ── Auth & saved chats helpers ──────────────────────────────────────────
+
+    function authHeaders(extra = {}) {
+      const headers = { ...extra };
+      if (session && session.access_token) {
+        headers["Authorization"] = `Bearer ${session.access_token}`;
+      }
+      return headers;
+    }
+
+    function saveSession(nextSession) {
+      session = nextSession;
+      if (session && session.access_token) {
+        try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (_e) {}
+      } else {
+        try { localStorage.removeItem(SESSION_KEY); } catch (_e) {}
+      }
+      updateAuthUI();
+    }
+
+    function loadStoredSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.access_token && parsed.user && parsed.user.email) {
+          return parsed;
+        }
+      } catch (_e) {}
+      return null;
+    }
+
+    function updateCountsUI() {
+      chatCountBadge.textContent = `${chatCount}/${MAX_CHATS} chats`;
+      if (session && activeChatId) {
+        questionCountText.textContent = `${questionCount}/${MAX_QUESTIONS} questions`;
+        questionCountBar.classList.add("show");
+      } else if (session) {
+        questionCountText.textContent = `0/${MAX_QUESTIONS} questions`;
+        questionCountBar.classList.add("show");
+      } else {
+        questionCountBar.classList.remove("show");
+      }
+    }
+
+    function updateAuthUI() {
+      if (session && session.user) {
+        signedOutView.hidden = true;
+        signedInView.hidden = false;
+        accountEmailEl.textContent = session.user.email || "Signed in";
+        chatCountBadge.hidden = false;
+      } else {
+        signedOutView.hidden = false;
+        signedInView.hidden = true;
+        chatCount = 0;
+        chatCountBadge.hidden = true;
+        chatListEl.replaceChildren();
+        const empty = document.createElement("div");
+        empty.className = "chat-list-empty";
+        empty.textContent = "Sign in to save up to 10 chats.";
+        chatListEl.appendChild(empty);
+      }
+      updateCountsUI();
+    }
+
+    function openAuthModal(mode = "signin") {
+      setAuthMode(mode);
+      authMsgEl.className = "auth-msg";
+      authMsgEl.textContent = "";
+      authModal.classList.add("open");
+      authEmailEl.focus();
+    }
+
+    function closeAuthModal() {
+      authModal.classList.remove("open");
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isSignIn = mode === "signin";
+      tabSignIn.classList.toggle("active", isSignIn);
+      tabSignIn.setAttribute("aria-selected", String(isSignIn));
+      tabSignUp.classList.toggle("active", !isSignIn);
+      tabSignUp.setAttribute("aria-selected", String(!isSignIn));
+      authSubmitBtn.textContent = isSignIn ? "Sign in" : "Create account";
+      authPasswordEl.setAttribute("autocomplete", isSignIn ? "current-password" : "new-password");
+      authMsgEl.className = "auth-msg";
+      authMsgEl.textContent = "";
+    }
+
+    function showAuthMsg(text, kind = "error") {
+      authMsgEl.textContent = text;
+      authMsgEl.className = `auth-msg ${kind}`;
+    }
+
+    function highlightActiveChat() {
+      chatListEl.querySelectorAll(".chat-item").forEach((el) => {
+        el.classList.toggle("active", el.dataset.id === activeChatId);
+      });
+    }
+
+    function renderChatList(chats) {
+      chatListEl.replaceChildren();
+      if (!chats || chats.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "chat-list-empty";
+        empty.textContent = "No saved chats yet.";
+        chatListEl.appendChild(empty);
+        return;
+      }
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      for (const c of chats) {
+        const row = document.createElement("div");
+        row.className = "chat-item" + (c.id === activeChatId ? " active" : "");
+        row.dataset.id = c.id;
+
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "chat-open-btn";
+        openBtn.textContent = c.title || "Untitled chat";
+        openBtn.title = c.title || "Untitled chat";
+        openBtn.addEventListener("click", () => openSavedChat(c.id));
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "chat-del-btn";
+        delBtn.setAttribute("aria-label", `Delete chat ${c.title || ""}`);
+        delBtn.title = "Delete chat";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2");
+        svg.setAttribute("stroke-linecap", "round");
+        svg.setAttribute("stroke-linejoin", "round");
+        const p1 = document.createElementNS(svgNS, "polyline");
+        p1.setAttribute("points", "3 6 5 6 21 6");
+        const p2 = document.createElementNS(svgNS, "path");
+        p2.setAttribute("d", "M19 6l-1 14H6L5 6m5 0V4h4v2");
+        svg.appendChild(p1);
+        svg.appendChild(p2);
+        delBtn.appendChild(svg);
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteSavedChat(c.id, c.title || "this chat");
+        });
+
+        row.appendChild(openBtn);
+        row.appendChild(delBtn);
+        chatListEl.appendChild(row);
+      }
+    }
+
+    async function refreshChats() {
+      if (!session || !session.access_token) return;
+      const res = await fetch("/chats", { headers: authHeaders() });
+      if (res.status === 401) {
+        const refreshed = await tryRefreshSession();
+        if (!refreshed) {
+          saveSession(null);
+          return;
+        }
+        return refreshChats();
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      chatCount = typeof data.chat_count === "number" ? data.chat_count : (data.chats || []).length;
+      updateCountsUI();
+      renderChatList(data.chats || []);
+    }
+
+    async function openSavedChat(chatId) {
+      if (!session || busy) return;
+      closeDrawer();
+      const res = await fetch(`/chats/${encodeURIComponent(chatId)}`, { headers: authHeaders() });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        addError(data.detail || "Could not load this chat.");
+        return;
+      }
+      const data = await res.json();
+      activeChatId = data.chat.id;
+      questionCount = typeof data.question_count === "number" ? data.question_count : 0;
+      localHistory = [];
+      chatInner.replaceChildren();
+      enterChatMode();
+      for (const m of data.messages || []) {
+        if (m.role === "user") {
+          const div = document.createElement("div");
+          div.className = "msg user";
+          div.textContent = m.content || "";
+          chatInner.appendChild(div);
+        } else if (m.role === "assistant") {
+          addBotBubble({ answer: m.content || "", citations: m.citations || [] }, true);
+        }
+      }
+      stickToBottom = true;
+      chat.scrollTop = chat.scrollHeight;
+      updateCountsUI();
+      highlightActiveChat();
+    }
+
+    async function deleteSavedChat(chatId, title) {
+      if (!session || busy) return;
+      if (!confirm(`Delete "${title}" and all its messages?`)) return;
+      const res = await fetch(`/chats/${encodeURIComponent(chatId)}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        addError(data.detail || "Could not delete chat.");
+        return;
+      }
+      if (activeChatId === chatId) {
+        resetChat();
+      }
+      await refreshChats();
+    }
+
+    async function tryRefreshSession() {
+      if (!session || !session.refresh_token) return false;
+      try {
+        const res = await fetch("/auth/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: session.refresh_token }),
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (!data.access_token) return false;
+        saveSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token || session.refresh_token,
+          user: data.user || session.user,
+        });
+        return true;
+      } catch (_e) {
+        return false;
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      const email = authEmailEl.value.trim();
+      const password = authPasswordEl.value;
+      if (!email || password.length < 6) {
+        showAuthMsg("Enter a valid email and a password of at least 6 characters.");
+        return;
+      }
+      authSubmitBtn.disabled = true;
+      authMsgEl.className = "auth-msg";
+      const endpoint = authMode === "signin" ? "/auth/signin" : "/auth/signup";
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAuthMsg(data.detail || "Authentication failed. Please check your details.");
+          return;
+        }
+        if (data.needs_email_confirmation) {
+          showAuthMsg("Account created! Please check your email to confirm, then sign in.", "ok");
+          setAuthMode("signin");
+          return;
+        }
+        if (!data.access_token) {
+          showAuthMsg("Could not start session. Please try again.");
+          return;
+        }
+        saveSession({
+          access_token: data.access_token,
+          refresh_token: data.refresh_token,
+          user: data.user || { email },
+        });
+        guestHint.hidden = true;
+        closeAuthModal();
+        authPasswordEl.value = "";
+        await refreshChats();
+      } catch (_err) {
+        showAuthMsg("Network error. Please try again.");
+      } finally {
+        authSubmitBtn.disabled = false;
+      }
+    }
+
+    async function handleSignOut() {
+      if (session && session.access_token) {
+        fetch("/auth/signout", { method: "POST", headers: authHeaders() }).catch(() => {});
+      }
+      saveSession(null);
+      resetChat();
     }
 
     function setBusy(state) {
@@ -1100,7 +1787,7 @@
       return btn;
     }
 
-    function addBotBubble(data) {
+    function addBotBubble(data, skipReveal = false) {
       const shouldScroll = isNearBottom();
       const div = document.createElement("div");
       div.className = "msg bot";
@@ -1144,8 +1831,10 @@
       div.appendChild(actions);
 
       chatInner.appendChild(div);
-      stickToBottom = shouldScroll;
-      revealMessage(div, true);
+      if (!skipReveal) {
+        stickToBottom = shouldScroll;
+        revealMessage(div, true);
+      }
     }
 
     function addError(message) {
@@ -1172,6 +1861,16 @@
         return;
       }
 
+      if (session && !activeChatId && chatCount >= MAX_CHATS) {
+        addError("Delete a chat to start a new one");
+        return;
+      }
+      if (session && activeChatId && questionCount >= MAX_QUESTIONS) {
+        addError("You reached the 20-question limit for this chat. Please start a new chat.");
+        return;
+      }
+
+      const historyToSend = localHistory.slice(-6);
       addUserBubble(q, file);
       questionEl.value = "";
       questionEl.style.height = "auto";
@@ -1185,13 +1884,20 @@
           fd.append("file", file);
           fd.append("question", q);
           fd.append("language", lang);
+          if (activeChatId) fd.append("chat_id", activeChatId);
+          if (!session) fd.append("history", JSON.stringify(historyToSend));
           setFile(null);
-          res = await fetch("/upload", { method: "POST", body: fd });
+          res = await fetch("/upload", { method: "POST", headers: authHeaders(), body: fd });
         } else {
           res = await fetch("/ask", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question: q, language: lang }),
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({
+              question: q,
+              language: lang,
+              chat_id: activeChatId,
+              history: session ? [] : historyToSend,
+            }),
           });
         }
 
@@ -1202,6 +1908,22 @@
           addError(data.detail || `Request failed (HTTP ${res.status}). Please try again.`);
         } else {
           addBotBubble(data);
+          localHistory.push({ role: "user", content: q || "Explain this document." });
+          localHistory.push({ role: "assistant", content: data.answer || "" });
+          if (localHistory.length > 6) localHistory = localHistory.slice(-6);
+
+          if (session && data.chat_id) {
+            const isNew = activeChatId !== data.chat_id;
+            activeChatId = data.chat_id;
+            if (typeof data.chat_count === "number") chatCount = data.chat_count;
+            if (typeof data.question_count === "number") questionCount = data.question_count;
+            updateCountsUI();
+            if (isNew) {
+              refreshChats();
+            } else {
+              highlightActiveChat();
+            }
+          }
         }
       } catch (_err) {
         loader.remove();
@@ -1217,6 +1939,29 @@
     backdrop.addEventListener("click", closeDrawer);
     newChatBtn.addEventListener("click", resetChat);
     mobileNewChatBtn.addEventListener("click", resetChat);
+
+    openAuthBtn.addEventListener("click", () => openAuthModal("signin"));
+    closeAuthBtn.addEventListener("click", closeAuthModal);
+    guestBtn.addEventListener("click", closeAuthModal);
+    tabSignIn.addEventListener("click", () => setAuthMode("signin"));
+    tabSignUp.addEventListener("click", () => setAuthMode("signup"));
+    authForm.addEventListener("submit", handleAuthSubmit);
+    signOutBtn.addEventListener("click", handleSignOut);
+    authModal.addEventListener("click", (e) => {
+      if (e.target === authModal) closeAuthModal();
+    });
+
+    // Restore session on page load (if user previously signed in).
+    (async () => {
+      const stored = loadStoredSession();
+      if (stored) {
+        session = stored;
+        updateAuthUI();
+        await refreshChats();
+      } else {
+        updateAuthUI();
+      }
+    })();
 
     fileBtn.addEventListener("click", () => fileInput.click());
     cameraBtn.addEventListener("click", () => cameraInput.click());
