@@ -1,77 +1,105 @@
-# Know Your Rights — Lucii
-
-> **"Know your rights, Apni Bhasha mai."**
-> Made by Junaid.
-
-A lightweight hackathon web app that explains Indian law and user-uploaded legal documents in **English**, **Hindi**, and **Gujarati**.
-
-## Covered Acts
-| Act | Source PDF | Sections |
-| --- | --- | ---: |
-| Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS) | `data/source_documents/bnss.pdf` | 531 |
-| Bharatiya Nyaya Sanhita, 2023 (BNS) | `data/source_documents/bns.pdf` | 358 |
-| Consumer Protection Act, 2019 | `data/source_documents/consumer.pdf` | 107 |
-| Right to Information Act, 2005 (RTI) | `data/source_documents/rti.pdf` | 31 |
-
-Total: **1,027 sections** pre-chunked into `data/processed/chunks.json` (1.42 MB).
-
-## Stack & Constraints
-- **LLM:** **Gemma 4 only** via Google Gemini API (`gemma-4-26b-a4b-it`, fallback `gemma-4-31b-it`), `store=False`, 30s timeout per model, no SDK retry loops (`HttpRetryOptions(attempts=1)`). No Gemini, embedding, or other models.
-- **Search:** BM25 (`rank-bm25`, `b=0.4`, title weighted 3×). Normal sections stay whole (`bnss:35`, `bns:303`, `rti:6`); only oversized sections (`>7500` chars) are split in memory along top-level `(n)` clauses.
-- **Backend:** Python 3.13, `uv`, FastAPI, `pymupdf`, `python-dotenv`, `python-multipart`.
-- **Frontend:** Single plain HTML/CSS/JS page served at `/` (phone & PC responsive, camera & file upload, citations, dark mode, NALSA helpline **15100**).
-- **Hosting:** Docker on Render free tier (512 MB RAM, single uvicorn worker).
-
-## Local Setup
+# Lucii: Know Your Rights
+ 
+*Know your rights, Apni Bhasha mai.*
+ 
+**Live app: https://mlh-zhg7.onrender.com**
+ 
+> The app runs on a free server that sleeps when idle, so the first visit can take a minute. Gemma can also be busy at times; if so, try again shortly.
+ 
+Lucii helps people understand Indian law and their own legal documents in simple language. Ask a question, or upload a notice or complaint, and get an explanation that points to the Act and section it relies on.
+ 
+Built by **Mohammed Junaid Ansari** for the MLH "Best Use of Gemma 4" category.
+ 
+## Why
+ 
+Legal documents are hard to read, especially when they are not in your own language. Lucii aims to help someone understand what a document says, what their rights are and what they can do next.
+ 
+## Features
+ 
+- Questions in English, Hindi, Gujarati or mixed language
+- Answers that cite Act names and section numbers
+- Upload of PDF, scanned PDF or photo (JPEG, PNG, WebP), up to 5 MB and 10 pages
+- Sign up and saved chats (10 chats per user, 20 questions per chat), or guest mode with nothing saved
+- A chat interface for phone and desktop
+ 
+## Laws covered
+ 
+| Act | Sections |
+|---|---|
+| Bharatiya Nagarik Suraksha Sanhita, 2023 | 531 |
+| Bharatiya Nyaya Sanhita, 2023 | 358 |
+| Consumer Protection Act, 2019 | 107 |
+| Right to Information Act, 2005 | 31 |
+ 
+## How it works
+ 
+```text
+Question or document
+  -> Gemma 4 understands it (and reads images)
+  -> BM25 keyword search finds matching sections
+  -> Gemma 4 explains them in the user's language
+```
+ 
+**Gemma 4 is the only AI model used** (`gemma-4-26b-a4b-it`, with `gemma-4-31b-it` as fallback), through the Google Gemini API. Search uses BM25, a ranking formula rather than a model.
+ 
+## Tech stack
+ 
+Python 3.13, FastAPI, uv, PyMuPDF, rank-bm25, Supabase (login and database), plain HTML/CSS/JavaScript, Docker, Render.
+ 
+## Project layout
+ 
+```text
+src/mlh/
+  api.py            routes
+  llm.py            Gemma calls and retries
+  search.py         BM25 search
+  uploads.py        document and image handling
+  supabase.py       accounts and saved chats
+  security.py       rate and size limits
+  ingestion/        PDF to section chunks
+  static/           web page
+supabase/schema.sql database, access rules and limits
+data/               Act PDFs and processed chunks
+tests/              tests
+```
+ 
+## Run it yourself
+ 
 ```bash
-uv sync --frozen
+git clone https://github.com/luci-669/MLH.git
+cd MLH
+uv sync
 ```
+ 
 Create a `.env` file (never commit it):
-```env
-GEMINI_API_KEY=your_api_key_here
+ 
+```text
+GEMINI_API_KEY=your_key
+SUPABASE_URL=your_project_url
+SUPABASE_ANON_KEY=your_publishable_key
 ```
-Run the app:
+ 
+For accounts, run `supabase/schema.sql` in your Supabase SQL Editor. Then:
+ 
 ```bash
 uv run uvicorn mlh.api:app --reload
-```
-Open `http://127.0.0.1:8000/`. (`src/api.py` also re-exports `mlh.api:app`.)
-
-Rebuild `chunks.json` only if source PDFs change:
-```bash
-uv run python -m mlh.ingestion.chunker
-```
-
-## Endpoints & Limits
-- `GET /` — responsive single-page web UI
-- `GET /health` — health check
-- `POST /ask` — JSON `{ "question": "...", "language": "auto" | "en" | "hi" | "gu" }`
-  - Max question length: `2000` chars, body limit: `16 KB`, rate limit: `15 req/min/IP`
-- `POST /upload` — multipart `file` (PDF, JPEG, PNG, WebP), optional `question` (≤ 1000 chars), `language`
-  - Max file size: `5 MB`, max PDF pages: `10`, body limit: `6 MB`, rate limit: `5 req/min/IP`
-  - Processed strictly **in memory** (never saved to disk). Scanned PDF pages are rendered to JPEG in memory for Gemma 4.
-  - Document text and images are treated as untrusted data; embedded instructions are ignored.
-
-## Tests
-```bash
 uv run pytest
 ```
-Tests run with **mocked** Gemma 4 replies (no live API calls).
-
-## Docker (Render)
-```bash
-docker build -t know-your-rights .
-docker run -p 8000:8000 -e GEMINI_API_KEY=your_api_key_here know-your-rights
-```
-Render sets `PORT` automatically. Set `GEMINI_API_KEY` in Render environment variables.
-
-## Honest Status & Known Limitations
-- **Verified:** Section counts (531/358/107/31), Consumer s.2 clauses (47/47), sample contents (`bnss:35`, `bns:303`, `consumer:2`, `rti:6`), BM25 retrieval, in-memory upload checks (typed/scanned/image/limits), Lucii identity replies, rate limiting, `GET /`, and mocked Gemma 503 fail-fast / fallback tests via `pytest`.
-- **Not verified live yet:**
-  - End-to-end live Gemma 4 `/ask` and `/upload` answers — during testing, both `gemma-4-26b-a4b-it` and `gemma-4-31b-it` returned HTTP `503` ("high demand") on the Google Gemini API.
-  - `docker build` / `docker run` — Docker CLI is not installed in the dev environment.
-- **Data quirks:**
-  - `rti.pdf` is OCR'd; typos inside statutory text (e.g., `(/)` for `(1)`, `Ftight`, `tiansfer`, `Govemment`, `judisdiction`) are intentionally left unedited.
-  - `bnss.pdf` omits the `CHAPTER V` heading in the body on p.29 (present only in the TOC), so `bnss:35` inherits `CHAPTER IV` from the preceding heading.
-
-> **Disclaimer:** This app provides general legal information, **not legal advice**.
-> Free legal aid (NALSA): **15100** | Emergency: **112**.
+ 
+Open http://127.0.0.1:8000.
+ 
+## Privacy and safety
+ 
+- Uploaded files are processed in memory and are not saved by the app.
+- Questions and document contents are sent to Google's API. On the free tier, Google may use them to improve its products, so **do not upload real sensitive documents**.
+- If you sign in, your questions and the answers are stored in Supabase.
+ 
+## Limitations
+ 
+- **This is legal information, not legal advice.** Answers can be wrong or incomplete. Check the official text or ask a lawyer.
+- Only the four Acts above are covered, and the copies used may not include the latest amendments.
+- The RTI source PDF has some text-recognition errors.
+- Hindi, Gujarati and photo reading need more testing.
+ 
+**Free legal aid (NALSA): 15100. Emergency: 112.**
+ 
