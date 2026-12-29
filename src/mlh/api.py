@@ -7,8 +7,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from mlh.llm import (
@@ -22,6 +22,12 @@ from mlh.llm import (
     rewrite_query_for_search,
 )
 from mlh.search import LawSearchIndex, _extract_explicit_refs
+from mlh.security import (
+    MAX_ASK_BODY_BYTES,
+    MAX_UPLOAD_BODY_BYTES,
+    RateLimiter,
+    get_client_ip,
+)
 from mlh.uploads import MAX_UPLOAD_BYTES, UploadValidationError, prepare_upload
 
 LEGAL_NOTE = "Legal information, not legal advice. Free legal aid: 15100. Emergency: 112."
@@ -71,6 +77,25 @@ def _detect_identity_lang(question: str, requested: str) -> str:
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 app = FastAPI(title="Know Your Rights")
+ask_limiter = RateLimiter(max_requests=15, window_seconds=60)
+upload_limiter = RateLimiter(max_requests=5, window_seconds=60)
+
+
+@app.middleware("http")
+async def security_middleware(request: Request, call_next):
+    content_length = request.headers.get("content-length")
+    if content_length and content_length.isdigit():
+        size = int(content_length)
+        if request.url.path == "/ask" and size > MAX_ASK_BODY_BYTES:
+            return JSONResponse(status_code=413, content={"detail": "Request body too large."})
+        if request.url.path == "/upload" and size > MAX_UPLOAD_BODY_BYTES:
+            return JSONResponse(status_code=413, content={"detail": "File exceeds the 5 MB limit."})
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.get("/")
@@ -127,7 +152,8 @@ def health() -> dict[str, str]:
 
 
 @app.post("/ask", response_model=AskResponse)
-def ask(payload: AskRequest) -> AskResponse:
+def ask(payload: AskRequest, request: Request) -> AskResponse:
+    ask_limiter.check(get_client_ip(request))
     question = payload.question.strip()
     if len(question) < 2:
         raise HTTPException(status_code=400, detail="Please enter a legal question.")
@@ -192,10 +218,12 @@ def ask(payload: AskRequest) -> AskResponse:
 
 @app.post("/upload", response_model=UploadResponse)
 async def upload(
+    request: Request,
     file: UploadFile = File(...),
     question: str = Form(default=""),
     language: Literal["auto", "en", "hi", "gu"] = Form(default="auto"),
 ) -> UploadResponse:
+    upload_limiter.check(get_client_ip(request))
     if len(question) > 1000:
         raise HTTPException(status_code=400, detail="Question is too long (max 1000 characters).")
 
