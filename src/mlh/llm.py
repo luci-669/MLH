@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,9 @@ APP_TAGLINE = "Know your rights, Apni Bhasha mai."
 APP_CREATOR = "Junaid"
 
 MODELS: tuple[str, ...] = ("gemma-4-26b-a4b-it", "gemma-4-31b-it")
-REQUEST_TIMEOUT_MS = 30_000
+REQUEST_TIMEOUT_MS = 90_000
+TOTAL_TIMEOUT_SECONDS = 180
+RETRY_BACKOFF_SECONDS: tuple[int, ...] = (5, 15)
 RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504, 529})
 
 LANGUAGE_LABELS: dict[str, str] = {
@@ -98,38 +101,68 @@ def _is_retryable(exc: Exception) -> bool:
     return "timeout" in name or "unavailable" in name or "connect" in name
 
 
+def _is_503(exc: Exception) -> bool:
+    return isinstance(exc, errors.APIError) and exc.code == 503
+
+
 def _call_gemma(
     system_instruction: str,
     user_input: Any,
     temperature: float = 0.2,
+    retry_on_503: bool = True,
 ) -> tuple[str, str]:
-    """Call gemma-4-26b-a4b-it once (30s timeout, no SDK retries), then gemma-4-31b-it."""
+    """Call gemma-4-26b-a4b-it then gemma-4-31b-it (90s per call, no SDK retries).
+
+    When ``retry_on_503`` is True and HTTP 503 is seen, waits 5s then 15s between
+    rounds of both models, stopping once ``TOTAL_TIMEOUT_SECONDS`` (3 min) elapses.
+    """
     client = _get_client()
     last_error: Exception | None = None
     saw_busy = False
+    deadline = time.monotonic() + TOTAL_TIMEOUT_SECONDS
+    max_rounds = 1 + len(RETRY_BACKOFF_SECONDS) if retry_on_503 else 1
 
-    for model_name in MODELS:
-        try:
-            interaction = client.interactions.create(
-                model=model_name,
-                system_instruction=system_instruction,
-                input=user_input,
-                generation_config={"temperature": temperature, "thinking_level": "minimal"},
-                store=False,
-            )
-            text = (interaction.output_text or "").strip()
-            if not text:
-                raise RuntimeError(f"Empty response from {model_name}")
-            return text, model_name
-        except MissingAPIKeyError:
-            raise
-        except Exception as exc:  # noqa: BLE001
-            last_error = exc
-            if _is_retryable(exc):
+    for round_idx in range(max_rounds):
+        saw_503_this_round = False
+
+        for model_name in MODELS:
+            if time.monotonic() >= deadline:
                 saw_busy = True
-                continue
-            # Non-retryable error (e.g. bad request / auth) should fail immediately.
-            raise
+                break
+            try:
+                interaction = client.interactions.create(
+                    model=model_name,
+                    system_instruction=system_instruction,
+                    input=user_input,
+                    generation_config={"temperature": temperature, "thinking_level": "minimal"},
+                    store=False,
+                )
+                text = (interaction.output_text or "").strip()
+                if not text:
+                    raise RuntimeError(f"Empty response from {model_name}")
+                return text, model_name
+            except MissingAPIKeyError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                if _is_503(exc):
+                    saw_busy = True
+                    saw_503_this_round = True
+                    continue
+                if _is_retryable(exc):
+                    saw_busy = True
+                    continue
+                # Non-retryable error (e.g. bad request / auth) should fail immediately.
+                raise
+
+        if not retry_on_503 or not saw_503_this_round or round_idx >= len(RETRY_BACKOFF_SECONDS):
+            break
+
+        wait_seconds = RETRY_BACKOFF_SECONDS[round_idx]
+        remaining = deadline - time.monotonic()
+        if remaining <= wait_seconds:
+            break
+        time.sleep(wait_seconds)
 
     if saw_busy:
         raise GemmaBusyError(
@@ -144,6 +177,7 @@ def rewrite_query_for_search(question: str) -> tuple[str, str]:
         system_instruction=REWRITE_SYSTEM_PROMPT,
         user_input=question.strip(),
         temperature=0.0,
+        retry_on_503=False,
     )
 
 

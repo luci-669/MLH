@@ -1,6 +1,6 @@
 # HANDOFF — Know Your Rights (Lucii)
 
-Last updated: after Commit 6 (all planned tasks complete).
+Last updated: after UI redesign & Gemma 503 retry update.
 
 ## Done
 - **Task 1 (`7a54d7d`):**
@@ -19,10 +19,14 @@ Last updated: after Commit 6 (all planned tasks complete).
   - `src/mlh/static/index.html` at `GET /`: responsive phone/PC chat UI, Auto/English/Hindi/Gujarati selector, file + camera upload, citation pills, loading/error states, XSS-safe rendering, dark mode, "not legal advice" note with **15100** & **112**.
 - **Commit 5 (`c7f3e0f`):**
   - `Dockerfile` (`ghcr.io/astral-sh/uv:python3.13-bookworm-slim`, single uvicorn worker for Render 512 MB free tier) and `.dockerignore`.
-- **Commit 6 (this commit):**
+- **Commit 6 (`6ff5b90`):**
   - `src/mlh/security.py`: bounded per-IP sliding-window rate limits (`/ask`: 15/min, `/upload`: 5/min), body size guards (`/ask`: 16 KB, `/upload`: 6 MB), security headers (`nosniff`, `DENY`, `no-referrer`).
   - `tests/test_app.py` (`pytest` + `httpx` dev deps): chunking counts/spot checks, search whole-vs-split, upload validation/limits, rate limiter, `GET /`, identity, mocked Gemma 503 fail-fast, mocked `/upload` injection guard & 429.
   - Honest `README.md`.
+- **UI redesign & Gemma 503 retries (this commit):**
+  - `src/mlh/static/index.html`: single self-contained calm light-theme redesign (white + `#0B1F4D` navy + `#eef2f8` bot bubbles, locked light `color-scheme`, Noto Sans EN/HI/GU), bottom-anchored chat with smart auto-scroll & long-answer top-reveal, fixed keyboard-safe composer, floating inline SVG robot welcome screen with 3 example chips, fade/slide/typing-dot motion respecting `prefers-reduced-motion`, citations, `15100`/`112` note, and `textContent`-only rendering.
+  - `src/mlh/llm.py`: `/ask` and `/upload` retry Gemma 4 only on HTTP 503 (`gemma-4-26b-a4b-it` → `gemma-4-31b-it`, wait 5s, repeat, wait 15s, repeat; 90s per call, 180s total; query rewrite stays single-round).
+  - `tests/test_app.py`: updated for 503 retry schedule on `/ask` and `/upload`.
 
 ## Left
 - No code tasks left. Run live Gemma 4 QA and `docker build` when ready.

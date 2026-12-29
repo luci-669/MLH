@@ -116,7 +116,7 @@ def test_api_home_health_and_identity() -> None:
     assert body["model"] == "identity"
 
 
-def test_ask_validation_and_mocked_gemma_503_fail_fast() -> None:
+def test_ask_validation_and_mocked_gemma_503_retries() -> None:
     client = TestClient(api.app)
     assert client.post("/ask", json={"question": "a"}).status_code == 422
     assert client.post("/ask", json={"question": " " * 5}).status_code == 422
@@ -124,11 +124,47 @@ def test_ask_validation_and_mocked_gemma_503_fail_fast() -> None:
 
     fake_client = MagicMock()
     err_503 = errors.APIError(503, {"error": {"code": 503, "message": "busy", "status": "UNAVAILABLE"}})
-    fake_client.interactions.create.side_effect = [err_503, err_503]
-    with patch.object(llm, "_get_client", return_value=fake_client):
+    fake_client.interactions.create.side_effect = [err_503] * 6
+    with (
+        patch.object(llm, "_get_client", return_value=fake_client),
+        patch.object(llm.time, "sleep") as mock_sleep,
+    ):
         res = client.post("/ask", json={"question": "When can police arrest under BNSS 35?", "language": "en"})
     assert res.status_code == 503
-    assert fake_client.interactions.create.call_count == 2
+    called_models = [c.kwargs["model"] for c in fake_client.interactions.create.call_args_list]
+    assert called_models == [
+        "gemma-4-26b-a4b-it", "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it", "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it", "gemma-4-31b-it",
+    ]
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [5, 15]
+    assert llm.REQUEST_TIMEOUT_MS == 90_000
+    assert llm.TOTAL_TIMEOUT_SECONDS == 180
+
+
+def test_upload_retries_gemma_on_503_and_succeeds() -> None:
+    client = TestClient(api.app)
+    pdf_bytes = _make_pdf(1, "Simple notice.")
+    err_503 = errors.APIError(503, {"error": {"code": 503, "message": "busy", "status": "UNAVAILABLE"}})
+    ok = MagicMock()
+    ok.output_text = "Summary after retry."
+    fake_client = MagicMock()
+    fake_client.interactions.create.side_effect = [err_503, err_503, ok]
+
+    with (
+        patch.object(llm, "_get_client", return_value=fake_client),
+        patch.object(llm.time, "sleep") as mock_sleep,
+    ):
+        res = client.post(
+            "/upload",
+            files={"file": ("notice.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            data={"question": "Explain this", "language": "en"},
+        )
+    assert res.status_code == 200
+    assert res.json()["answer"] == "Summary after retry."
+    called_models = [c.kwargs["model"] for c in fake_client.interactions.create.call_args_list]
+    assert called_models == ["gemma-4-26b-a4b-it", "gemma-4-31b-it", "gemma-4-26b-a4b-it"]
+    assert [c.args[0] for c in mock_sleep.call_args_list] == [5]
 
 
 def test_upload_endpoint_mocked_and_rate_limit() -> None:
