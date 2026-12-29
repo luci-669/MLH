@@ -1442,6 +1442,10 @@
 
     function closeAuthModal() {
       authModal.classList.remove("open");
+      authEmailEl.value = "";
+      authPasswordEl.value = "";
+      authMsgEl.className = "auth-msg";
+      authMsgEl.textContent = "";
     }
 
     function setAuthMode(mode) {
@@ -1453,6 +1457,8 @@
       tabSignUp.setAttribute("aria-selected", String(!isSignIn));
       authSubmitBtn.textContent = isSignIn ? "Sign in" : "Create account";
       authPasswordEl.setAttribute("autocomplete", isSignIn ? "current-password" : "new-password");
+      authEmailEl.value = "";
+      authPasswordEl.value = "";
       authMsgEl.className = "auth-msg";
       authMsgEl.textContent = "";
     }
