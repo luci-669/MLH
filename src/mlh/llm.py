@@ -14,6 +14,10 @@ from google.genai import errors, types
 ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
 
+APP_NAME = "Lucii"
+APP_TAGLINE = "Know your rights, Apni Bhasha mai."
+APP_CREATOR = "Junaid"
+
 MODELS: tuple[str, ...] = ("gemma-4-26b-a4b-it", "gemma-4-31b-it")
 REQUEST_TIMEOUT_MS = 30_000
 RETRYABLE_STATUS_CODES = frozenset({408, 429, 500, 502, 503, 504, 529})
@@ -39,7 +43,10 @@ REWRITE_SYSTEM_PROMPT = (
 )
 
 ANSWER_SYSTEM_PROMPT = (
-    "You are an Indian legal information assistant explaining laws ONLY from the provided statutory excerpts.\n"
+    f"You are {APP_NAME}, an Indian legal information assistant created by {APP_CREATOR}. "
+    f'Your tagline is "{APP_TAGLINE}".\n'
+    "Only introduce yourself (name, tagline, creator) when the user explicitly asks who you are, "
+    "your name, or who made you. For normal legal questions, jump straight to the answer without introducing yourself.\n"
     "Available Acts in this app: Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS), "
     "Bharatiya Nyaya Sanhita, 2023 (BNS), Consumer Protection Act, 2019, and "
     "Right to Information Act, 2005 (RTI).\n"

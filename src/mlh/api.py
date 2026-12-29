@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from typing import Literal
 
@@ -9,6 +10,9 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from mlh.llm import (
+    APP_CREATOR,
+    APP_NAME,
+    APP_TAGLINE,
     GemmaBusyError,
     MissingAPIKeyError,
     generate_legal_answer,
@@ -17,6 +21,48 @@ from mlh.llm import (
 from mlh.search import LawSearchIndex, _extract_explicit_refs
 
 LEGAL_NOTE = "Legal information, not legal advice. Free legal aid: 15100. Emergency: 112."
+
+IDENTITY_RE = re.compile(
+    r"^\s*(?:"
+    r"who\s+(?:are|r)\s+you|what(?:'s|\s+is)\s+your\s+name|tell\s+me\s+about\s+yourself|"
+    r"who\s+(?:made|built|created)\s+you|introduce\s+yourself|"
+    r"tum\s+kaun\s+ho|aap\s+kaun\s+ho|tera\s+naam\s+kya\s+hai|tumhara\s+naam\s+kya\s+hai|"
+    r"tumhe\s+kisne\s+banaya|aapko\s+kisne\s+banaya|"
+    r"आप\s*कौन\s*(?:हैं|हो)|तुम\s*कौन\s*हो|तुम्हारा\s*नाम\s*क्या\s*है|आपका\s*नाम\s*क्या\s*है|"
+    r"आपको\s*किसने\s*बनाया|तुम्हें\s*किसने\s*बनाया|"
+    r"તમે\s*કોણ\s*છો|તારું\s*નામ\s*શું\s*છે|તમારું\s*નામ\s*શું\s*છે|તમને\s*કોણે\s*બનાવ્યા"
+    r")\s*[?!।.]*\s*$",
+    re.I,
+)
+
+IDENTITY_REPLIES = {
+    "en": (
+        f'I am {APP_NAME}. "{APP_TAGLINE}" '
+        f"I was made by {APP_CREATOR} to explain Indian law and legal documents "
+        "(BNSS, BNS, Consumer Protection Act, and RTI) in simple English, Hindi, and Gujarati."
+    ),
+    "hi": (
+        f'मैं {APP_NAME} हूँ। "{APP_TAGLINE}" '
+        f"मुझे {APP_CREATOR} ने बनाया है ताकि मैं भारतीय कानून (BNSS, BNS, Consumer Protection Act और RTI) "
+        "और कानूनी दस्तावेजों को सरल हिंदी, अंग्रेजी और गुजराती में समझा सकूँ।"
+    ),
+    "gu": (
+        f'હું {APP_NAME} છું. "{APP_TAGLINE}" '
+        f"મને {APP_CREATOR} એ બનાવ્યો છે જેથી હું ભારતીય કાયદા (BNSS, BNS, Consumer Protection Act અને RTI) "
+        "અને કાનૂની દસ્તાવેજો સરળ ગુજરાતી, હિન્દી અને અંગ્રેજીમાં સમજાવી શકું."
+    ),
+}
+
+
+def _detect_identity_lang(question: str, requested: str) -> str:
+    if requested in IDENTITY_REPLIES:
+        return requested
+    if re.search(r"[\u0a80-\u0aff]", question):
+        return "gu"
+    if re.search(r"[\u0900-\u097f]", question):
+        return "hi"
+    return "en"
+
 
 app = FastAPI(title="Know Your Rights")
 
@@ -64,6 +110,16 @@ def ask(payload: AskRequest) -> AskResponse:
     question = payload.question.strip()
     if len(question) < 2:
         raise HTTPException(status_code=400, detail="Please enter a legal question.")
+
+    if IDENTITY_RE.match(question):
+        lang = _detect_identity_lang(question, payload.language)
+        return AskResponse(
+            answer=IDENTITY_REPLIES[lang],
+            citations=[],
+            search_query="",
+            model="identity",
+            language=payload.language,
+        )
 
     try:
         acts, sections = _extract_explicit_refs(question)

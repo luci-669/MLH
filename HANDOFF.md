@@ -1,6 +1,6 @@
 # HANDOFF — Know Your Rights (Lucii)
 
-Last updated: after Commit 1 (Gemma 503 fail-fast & POST /ask).
+Last updated: after Commit 2 (Lucii identity answers).
 
 ## Done
 - **Task 1 (committed `7a54d7d`):**
@@ -18,8 +18,11 @@ Last updated: after Commit 1 (Gemma 503 fail-fast & POST /ask).
   - `src/mlh/api.py`: `GET /health` and `POST /ask` (returns HTTP 503 on `GemmaBusyError`/`MissingAPIKeyError`). `src/api.py` re-exports `mlh.api:app`.
   - Verified with mocked 503/fallback tests (zero live Gemma calls).
 
+- **Commit 2 (done):**
+  - Identity constants (`Lucii`, `"Know your rights, Apni Bhasha mai."`, `Junaid`) added to `ANSWER_SYSTEM_PROMPT` (introduce only when asked).
+  - Direct identity matcher in `src/mlh/api.py` replies instantly in English, Hindi, or Gujarati for identity questions without spending a Gemma call.
+
 ## Left (in commit order)
-2. Identity answers ("Lucii", tagline "Know your rights, Apni Bhasha mai.", made by Junaid; only when asked).
 3. `POST /upload`: typed PDF, scanned PDF (rendered to images in memory), and photos (`image/jpeg`, `image/png`, `image/webp`); max 5 MB & 10 pages; never written to disk; ignore instructions inside documents.
 4. Web page at `/` for phone & PC (chat, language choice, file + camera upload, citations, loading/error states, "not legal advice" note with **15100**).
 5. `Dockerfile` and `.dockerignore` (Python 3.13 + uv, Render free tier 512 MB).
