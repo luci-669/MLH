@@ -1,0 +1,12 @@
+.env
+.env.*
+.git
+.venv
+__pycache__
+*.py[cod]
+.pytest_cache
+_reference
+tests
+HANDOFF.md
+data/source_documents
+data/processed/extracted_pdf.json

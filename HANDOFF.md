@@ -1,6 +1,6 @@
 # HANDOFF — Know Your Rights (Lucii)
 
-Last updated: after Commit 4 (responsive web UI at `/`).
+Last updated: after Commit 5 (`Dockerfile` and `.dockerignore`).
 
 ## Done
 - **Task 1 (committed `7a54d7d`):**
@@ -30,8 +30,11 @@ Last updated: after Commit 4 (responsive web UI at `/`).
 - **Commit 4 (done):**
   - `src/mlh/static/index.html`: single plain HTML/CSS/JS page served at `GET /` (phone & PC responsive, chat thread, Auto/English/Hindi/Gujarati language choice, file + camera upload with 5 MB client check, citation pills, loading & error states, XSS-safe `textContent` rendering, dark-mode support, "not legal advice" disclaimer with clickable `tel:15100` & `tel:112`).
 
+- **Commit 5 (done):**
+  - `Dockerfile` (`ghcr.io/astral-sh/uv:python3.13-bookworm-slim`, single uvicorn worker for Render 512 MB free tier, copies only `src/` and `data/processed/chunks.json`).
+  - `.dockerignore` excludes `.env`, `.git`, `.venv`, `_reference`, `tests`, `data/source_documents`, and `data/processed/extracted_pdf.json`.
+
 ## Left (in commit order)
-5. `Dockerfile` and `.dockerignore` (Python 3.13 + uv, Render free tier 512 MB).
 6. Size & rate limits, basic tests (`pytest`), honest `README.md`.
 
 ## How to Run
