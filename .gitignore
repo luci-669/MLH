@@ -19,3 +19,8 @@ data/processed/*.tmp
 # OS / editor
 .DS_Store
 Thumbs.db
+
+# Local reference copy (never commit)
+_reference/
+
+_reference/

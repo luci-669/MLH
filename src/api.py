@@ -1,12 +1,5 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+"""Thin re-export so existing `src.api:app` entry points keep working."""
 
-app = FastAPI()
+from mlh.api import app
 
-class Query(BaseModel):
-    question: str
-    language: str = "en"
-
-@app.post("/ask")
-def ask(query: Query):
-    return {"answer": f"Test reply to: {query.question}", "citations": []}
+__all__ = ["app"]
