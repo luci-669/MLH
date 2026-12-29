@@ -225,11 +225,9 @@ def _build_citations(passages: list[dict]) -> list[Citation]:
 
 def _prepare_saved_chat_turn(
     token: str,
-    user_id: str,
     chat_id: str | None,
-    first_question: str,
-) -> tuple[dict, list[dict[str, str]], int, int]:
-    """Validate ownership/limits BEFORE calling Gemma and return (chat, history, chat_count, q_count)."""
+) -> tuple[dict | None, list[dict[str, str]], int, int]:
+    """Validate ownership/limits BEFORE calling Gemma without creating an empty chat row yet."""
     try:
         if chat_id:
             chat = supabase.get_chat(token, chat_id)
@@ -242,20 +240,27 @@ def _prepare_saved_chat_turn(
         chat_count = supabase.count_chats(token)
         if chat_count >= supabase.MAX_CHATS_PER_USER:
             raise HTTPException(status_code=409, detail=supabase.CHAT_LIMIT_MSG)
-        chat = supabase.create_chat(token, user_id, first_question)
-        return chat, [], chat_count + 1, 0
+        return None, [], chat_count, 0
     except supabase.SupabaseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
 def _persist_chat_turn(
     token: str,
-    chat_id: str,
+    user_id: str,
+    saved_chat: dict | None,
+    first_question: str,
+    chat_count: int,
     user_text: str,
     answer: str,
     citations: list[Citation],
-) -> int:
+) -> tuple[str, str, int, int]:
+    """Create the chat (if new) only after an answer succeeds, then persist both messages."""
     try:
+        if saved_chat is None:
+            saved_chat = supabase.create_chat(token, user_id, first_question)
+            chat_count += 1
+        chat_id = saved_chat["id"]
         supabase.add_message(token, chat_id, "user", user_text)
         supabase.add_message(
             token,
@@ -264,7 +269,8 @@ def _persist_chat_turn(
             answer,
             citations=[c.model_dump() for c in citations],
         )
-        return supabase.count_user_questions(token, chat_id)
+        q_count = supabase.count_user_questions(token, chat_id)
+        return chat_id, saved_chat["title"], chat_count, q_count
     except supabase.SupabaseError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
@@ -405,25 +411,27 @@ def ask(payload: AskRequest, request: Request) -> AskResponse:
         token, user = auth_ctx
         saved_chat, history, chat_count, q_count = _prepare_saved_chat_turn(
             token=token,
-            user_id=user["id"],
             chat_id=payload.chat_id,
-            first_question=question,
         )
 
     if IDENTITY_RE.match(question):
         lang = _detect_identity_lang(question, payload.language)
         answer = IDENTITY_REPLIES[lang]
         citations: list[Citation] = []
-        if auth_ctx and saved_chat:
-            q_count = _persist_chat_turn(auth_ctx[0], saved_chat["id"], question, answer, citations)
+        resp_chat_id = saved_chat["id"] if saved_chat else None
+        resp_chat_title = saved_chat["title"] if saved_chat else None
+        if auth_ctx:
+            resp_chat_id, resp_chat_title, chat_count, q_count = _persist_chat_turn(
+                auth_ctx[0], auth_ctx[1]["id"], saved_chat, question, chat_count or 0, question, answer, citations
+            )
         return AskResponse(
             answer=answer,
             citations=citations,
             search_query="",
             model="identity",
             language=payload.language,
-            chat_id=saved_chat["id"] if saved_chat else None,
-            chat_title=saved_chat["title"] if saved_chat else None,
+            chat_id=resp_chat_id,
+            chat_title=resp_chat_title,
             chat_count=chat_count,
             question_count=q_count,
         )
@@ -455,8 +463,12 @@ def ask(payload: AskRequest, request: Request) -> AskResponse:
         raise HTTPException(status_code=502, detail="Unable to generate an answer right now.") from exc
 
     citations = _build_citations(passages)
-    if auth_ctx and saved_chat:
-        q_count = _persist_chat_turn(auth_ctx[0], saved_chat["id"], question, answer, citations)
+    resp_chat_id = saved_chat["id"] if saved_chat else None
+    resp_chat_title = saved_chat["title"] if saved_chat else None
+    if auth_ctx:
+        resp_chat_id, resp_chat_title, chat_count, q_count = _persist_chat_turn(
+            auth_ctx[0], auth_ctx[1]["id"], saved_chat, question, chat_count or 0, question, answer, citations
+        )
 
     return AskResponse(
         answer=answer,
@@ -464,8 +476,8 @@ def ask(payload: AskRequest, request: Request) -> AskResponse:
         search_query=search_query,
         model=model_used,
         language=payload.language,
-        chat_id=saved_chat["id"] if saved_chat else None,
-        chat_title=saved_chat["title"] if saved_chat else None,
+        chat_id=resp_chat_id,
+        chat_title=resp_chat_title,
         chat_count=chat_count,
         question_count=q_count,
     )
@@ -517,9 +529,7 @@ async def upload(
         token, user = auth_ctx
         saved_chat, parsed_history, chat_count, q_count = _prepare_saved_chat_turn(
             token=token,
-            user_id=user["id"],
             chat_id=chat_id or None,
-            first_question=user_label,
         )
 
     # Pull matching statutory sections when the question or extracted text mentions an Act/section.
@@ -547,10 +557,14 @@ async def upload(
         raise HTTPException(status_code=502, detail="Unable to analyze document right now.") from exc
 
     citations = _build_citations(passages)
-    if auth_ctx and saved_chat:
+    resp_chat_id = saved_chat["id"] if saved_chat else None
+    resp_chat_title = saved_chat["title"] if saved_chat else None
+    if auth_ctx:
         # Never store uploaded file bytes — only the text prompt and answer.
         stored_q = f"[Document: {filename}] {question.strip() or 'Explain this document.'}"
-        q_count = _persist_chat_turn(auth_ctx[0], saved_chat["id"], stored_q, answer, citations)
+        resp_chat_id, resp_chat_title, chat_count, q_count = _persist_chat_turn(
+            auth_ctx[0], auth_ctx[1]["id"], saved_chat, user_label, chat_count or 0, stored_q, answer, citations
+        )
 
     return UploadResponse(
         answer=answer,
@@ -559,8 +573,8 @@ async def upload(
         citations=citations,
         model=model_used,
         language=language,
-        chat_id=saved_chat["id"] if saved_chat else None,
-        chat_title=saved_chat["title"] if saved_chat else None,
+        chat_id=resp_chat_id,
+        chat_title=resp_chat_title,
         chat_count=chat_count,
         question_count=q_count,
     )

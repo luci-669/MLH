@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ipaddress
+import os
 import threading
 import time
 from collections import deque
@@ -13,11 +15,32 @@ MAX_UPLOAD_BODY_BYTES = 6 * 1024 * 1024  # 5 MB file + multipart overhead
 MAX_TRACKED_CLIENTS = 2000
 
 
+def _valid_ip(value: str) -> str | None:
+    candidate = value.strip()
+    if not candidate:
+        return None
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
 def get_client_ip(request: Request) -> str:
-    """Return client IP (respecting first X-Forwarded-For entry behind a reverse proxy)."""
+    """Return real client IP behind Render/Cloudflare without trusting spoofed X-Forwarded-For[0]."""
+    # Render sits behind Cloudflare, which overwrites CF-Connecting-IP with the connecting client IP.
+    ip = _valid_ip(request.headers.get("cf-connecting-ip", ""))
+    if ip:
+        return ip
+
+    # Fallback when behind a known number of proxies (counting from the right, never [0]).
+    raw_hops = os.getenv("TRUSTED_PROXY_HOPS", "").strip()
     forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or "unknown"
+    if raw_hops.isdigit() and int(raw_hops) > 0 and forwarded:
+        hops = int(raw_hops)
+        ips = [ip for p in forwarded.split(",") if (ip := _valid_ip(p))]
+        if ips:
+            return ips[-min(hops, len(ips))]
+
     return request.client.host if request.client else "unknown"
 
 

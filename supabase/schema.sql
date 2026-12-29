@@ -75,15 +75,14 @@ create policy "messages_insert_own"
   );
 
 drop policy if exists "messages_delete_own" on public.messages;
-create policy "messages_delete_own"
-  on public.messages for delete
-  using (
-    exists (
-      select 1 from public.chats c
-      where c.id = messages.chat_id
-        and c.user_id = auth.uid()
-    )
-  );
+
+-- 2b. Least-privilege table grants
+-- (updated_at on chats is bumped by a SECURITY DEFINER trigger; chat deletion cascades to messages)
+revoke all on table public.chats from public, anon, authenticated;
+revoke all on table public.messages from public, anon, authenticated;
+
+grant select, insert, delete on table public.chats to authenticated;
+grant select, insert on table public.messages to authenticated;
 
 -- 3. Concurrency-safe limits (advisory transaction locks prevent parallel bypass)
 

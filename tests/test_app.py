@@ -15,7 +15,7 @@ from google.genai import errors
 from mlh import api, llm, supabase
 from mlh.ingestion.chunker import validate_chunks
 from mlh.search import LawSearchIndex
-from mlh.security import RateLimiter
+from mlh.security import RateLimiter, get_client_ip
 from mlh.uploads import MAX_UPLOAD_BYTES, UploadValidationError, prepare_upload
 
 CHUNKS_PATH = Path("data/processed/chunks.json")
@@ -202,13 +202,60 @@ def test_upload_endpoint_mocked_and_rate_limit() -> None:
 
 def test_supabase_schema_security_and_limits() -> None:
     sql = Path("supabase/schema.sql").read_text(encoding="utf-8")
-    assert "enable row level security" in sql.lower()
-    assert "on delete cascade" in sql.lower()
+    low = sql.lower()
+    assert "enable row level security" in low
+    assert "on delete cascade" in low
     assert "pg_advisory_xact_lock" in sql
     assert "chat_count >= 10" in sql
     assert "q_count >= 20" in sql
     assert "Delete a chat to start a new one" in sql
-    assert "service_role" not in sql.lower()
+    assert "service_role" not in low
+    assert "revoke all on table public.chats from public, anon, authenticated;" in low
+    assert "revoke all on table public.messages from public, anon, authenticated;" in low
+    assert "grant select, insert, delete on table public.chats to authenticated;" in low
+    assert "grant select, insert on table public.messages to authenticated;" in low
+    assert 'create policy "messages_delete_own"' not in low
+
+
+def test_get_client_ip_prefers_edge_headers_and_ignores_spoofed_xff(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _req(headers: dict[str, str], host: str = "10.0.0.5") -> MagicMock:
+        r = MagicMock()
+        r.headers = {k.lower(): v for k, v in headers.items()}
+        r.client.host = host
+        return r
+
+    # Spoofed X-Forwarded-For[0] and True-Client-IP ignored when CF-Connecting-IP and TRUSTED_PROXY_HOPS are unset.
+    monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
+    assert get_client_ip(_req({"X-Forwarded-For": "1.2.3.4, 203.0.113.9", "True-Client-IP": "203.0.113.42"})) == "10.0.0.5"
+
+    # CF-Connecting-IP wins over spoofed True-Client-IP and X-Forwarded-For.
+    assert get_client_ip(_req({"X-Forwarded-For": "1.2.3.4", "True-Client-IP": "203.0.113.42", "CF-Connecting-IP": "198.51.100.7"})) == "198.51.100.7"
+
+    # Explicit TRUSTED_PROXY_HOPS reads from the right, never [0].
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
+    assert get_client_ip(_req({"X-Forwarded-For": "1.2.3.4, 203.0.113.9"})) == "203.0.113.9"
+
+
+def test_no_empty_chat_created_when_gemma_fails() -> None:
+    client = TestClient(api.app)
+    headers = {"Authorization": "Bearer valid-user-token"}
+    fake_user = {"id": "user-1", "email": "u1@example.com"}
+    fake_client = MagicMock()
+    err_503 = errors.APIError(503, {"error": {"code": 503, "message": "busy", "status": "UNAVAILABLE"}})
+    fake_client.interactions.create.side_effect = [err_503] * 6
+
+    with (
+        patch.object(supabase, "verify_user", return_value=fake_user),
+        patch.object(supabase, "count_chats", return_value=2),
+        patch.object(supabase, "create_chat") as mock_create,
+        patch.object(supabase, "add_message") as mock_add,
+        patch.object(llm, "_get_client", return_value=fake_client),
+        patch.object(llm.time, "sleep"),
+    ):
+        res = client.post("/ask", json={"question": "BNSS 35?", "language": "en"}, headers=headers)
+    assert res.status_code == 503
+    mock_create.assert_not_called()
+    mock_add.assert_not_called()
 
 
 def test_auth_access_checks_and_guest_mode() -> None:
