@@ -1,6 +1,6 @@
 # HANDOFF — Know Your Rights (Lucii)
 
-Last updated: after Commit 3 (`POST /upload`).
+Last updated: after Commit 4 (responsive web UI at `/`).
 
 ## Done
 - **Task 1 (committed `7a54d7d`):**
@@ -27,8 +27,10 @@ Last updated: after Commit 3 (`POST /upload`).
   - `src/mlh/uploads.py`: in-memory magic-byte validation (`PDF`, `JPEG`, `PNG`, `WebP`), 5 MB & 10-page limits, rejects encrypted/corrupt/empty files, extracts text from typed PDFs, renders scanned PDF pages to JPEG in memory for Gemma 4 (never writes to disk).
   - `POST /upload` in `src/mlh/api.py` + `DOCUMENT_SYSTEM_PROMPT` in `src/mlh/llm.py` treating document text/images as untrusted data and ignoring embedded instructions.
 
+- **Commit 4 (done):**
+  - `src/mlh/static/index.html`: single plain HTML/CSS/JS page served at `GET /` (phone & PC responsive, chat thread, Auto/English/Hindi/Gujarati language choice, file + camera upload with 5 MB client check, citation pills, loading & error states, XSS-safe `textContent` rendering, dark-mode support, "not legal advice" disclaimer with clickable `tel:15100` & `tel:112`).
+
 ## Left (in commit order)
-4. Web page at `/` for phone & PC (chat, language choice, file + camera upload, citations, loading/error states, "not legal advice" note with **15100**).
 5. `Dockerfile` and `.dockerignore` (Python 3.13 + uv, Render free tier 512 MB).
 6. Size & rate limits, basic tests (`pytest`), honest `README.md`.
 

@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Lucii — Know your rights, Apni Bhasha mai.</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-alt: #eef2ff;
+      --ink: #111827;
+      --muted: #4b5563;
+      --line: #d7dce6;
+      --accent: #1d4ed8;
+      --accent-dark: #1e40af;
+      --accent-soft: #e0e7ff;
+      --warn-bg: #fff7ed;
+      --warn-ink: #9a3412;
+      --warn-line: #fed7aa;
+      --err-bg: #fef2f2;
+      --err-ink: #991b1b;
+      --err-line: #fecaca;
+      --radius: 14px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --surface: #1e293b;
+        --surface-alt: #243247;
+        --ink: #f1f5f9;
+        --muted: #94a3b8;
+        --line: #334155;
+        --accent: #60a5fa;
+        --accent-dark: #3b82f6;
+        --accent-soft: #1e3a5f;
+        --warn-bg: #2c1c0f;
+        --warn-ink: #fdba74;
+        --warn-line: #7c2d12;
+        --err-bg: #2d1414;
+        --err-ink: #fca5a5;
+        --err-line: #7f1d1d;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", "Noto Sans Gujarati", sans-serif;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--surface);
+      border-inline: 1px solid var(--line);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand .tagline {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .lang-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    select#language {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 0.9rem;
+      min-height: 38px;
+    }
+
+    main#chat {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .welcome {
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .welcome h2 { margin: 0 0 6px; font-size: 1.05rem; }
+    .welcome p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 88%;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      line-height: 1.5;
+      font-size: 0.95rem;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error {
+      align-self: flex-start;
+      background: var(--err-bg);
+      border: 1px solid var(--err-line);
+      color: var(--err-ink);
+    }
+
+    .meta-tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 6px;
+      align-self: flex-start;
+    }
+
+    .citations {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cite-pill {
+      font-size: 0.76rem;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--muted);
+    }
+
+    .loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .dot:nth-child(2) { animation-delay: 0.15s; }
+    .dot:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    footer {
+      border-top: 1px solid var(--line);
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: var(--surface);
+    }
+
+    .file-preview {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--ink);
+      font-size: 0.85rem;
+    }
+    .file-preview.show { display: flex; }
+    .file-preview button {
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 0 6px;
+    }
+
+    form#composer {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font-size: 1.15rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { border-color: var(--accent); }
+    .icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    textarea#question {
+      flex: 1;
+      min-height: 44px;
+      max-height: 120px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.95rem;
+      resize: none;
+    }
+
+    button#sendBtn {
+      min-width: 68px;
+      height: 44px;
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    button#sendBtn:hover { background: var(--accent-dark); }
+    button#sendBtn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .disclaimer {
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-line);
+      color: var(--warn-ink);
+      font-size: 0.76rem;
+      text-align: center;
+      line-height: 1.4;
+    }
+    .disclaimer a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+    @media (max-width: 600px) {
+      .app { border-inline: none; }
+      .msg { max-width: 94%; }
+      header { padding: 10px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>Lucii</h1>
+        <span class="tagline">Know your rights, Apni Bhasha mai.</span>
+      </div>
+      <label class="lang-wrap" for="language">
+        Language
+        <select id="language" aria-label="Choose response language">
+          <option value="auto">Auto</option>
+          <option value="en">English</option>
+          <option value="hi">हिंदी (Hindi)</option>
+          <option value="gu">ગુજરાતી (Gujarati)</option>
+        </select>
+      </label>
+    </header>
+
+    <main id="chat" aria-live="polite">
+      <section class="welcome" id="welcome">
+        <h2>Ask about Indian law or upload a notice</h2>
+        <p>
+          Covers <strong>BNSS 2023</strong>, <strong>BNS 2023</strong>,
+          <strong>Consumer Protection Act 2019</strong>, and <strong>RTI Act 2005</strong>.
+          Upload a PDF (typed or scanned, max 5 MB &amp; 10 pages) or take a photo of a document.
+        </p>
+        <div class="chips">
+          <button type="button" class="chip" data-q="When can police arrest without warrant under BNSS 35?">Police arrest (BNSS 35)</button>
+          <button type="button" class="chip" data-q="What is the punishment for theft under BNS 303?">Theft punishment (BNS 303)</button>
+          <button type="button" class="chip" data-q="Who is a consumer under the Consumer Protection Act?">Consumer rights</button>
+          <button type="button" class="chip" data-q="How to file an RTI and what is the time limit?">RTI time limit</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="file-preview" id="filePreview">
+        <span id="fileName"></span>
+        <button type="button" id="clearFile" aria-label="Remove attached file">&times;</button>
+      </div>
+
+      <form id="composer">
+        <input type="file" id="fileInput" accept=".pdf,image/jpeg,image/png,image/webp" hidden />
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+
+        <button type="button" class="icon-btn" id="fileBtn" title="Upload PDF or image (max 5 MB, 10 pages)" aria-label="Upload file">&#128206;</button>
+        <button type="button" class="icon-btn" id="cameraBtn" title="Take a photo" aria-label="Take a photo">&#128247;</button>
+
+        <textarea id="question" rows="1" maxlength="2000" placeholder="Ask in English, Hindi, Gujarati, Hinglish or Gujlish..." aria-label="Your legal question"></textarea>
+        <button type="submit" id="sendBtn">Send</button>
+      </form>
+
+      <div class="disclaimer">
+        General legal information, <strong>not legal advice</strong>.
+        Free legal aid (NALSA): <a href="tel:15100">15100</a> &middot;
+        Emergency: <a href="tel:112">112</a> &middot;
+        Files are analyzed in memory and never saved.
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const MAX_BYTES = 5 * 1024 * 1024;
+    const chat = document.getElementById("chat");
+    const welcome = document.getElementById("welcome");
+    const form = document.getElementById("composer");
+    const questionEl = document.getElementById("question");
+    const languageEl = document.getElementById("language");
+    const sendBtn = document.getElementById("sendBtn");
+    const fileBtn = document.getElementById("fileBtn");
+    const cameraBtn = document.getElementById("cameraBtn");
+    const fileInput = document.getElementById("fileInput");
+    const cameraInput = document.getElementById("cameraInput");
+    const filePreview = document.getElementById("filePreview");
+    const fileNameEl = document.getElementById("fileName");
+    const clearFileBtn = document.getElementById("clearFile");
+
+    let selectedFile = null;
+    let busy = false;
+
+    function scrollToBottom() {
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function setBusy(state) {
+      busy = state;
+      sendBtn.disabled = state;
+      fileBtn.disabled = state;
+      cameraBtn.disabled = state;
+    }
+
+    function setFile(file) {
+      if (!file) {
+        selectedFile = null;
+        filePreview.classList.remove("show");
+        fileNameEl.textContent = "";
+        fileInput.value = "";
+        cameraInput.value = "";
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        addError("File is larger than 5 MB. Please upload a smaller PDF or photo.");
+        setFile(null);
+        return;
+      }
+      selectedFile = file;
+      const kb = Math.max(1, Math.round(file.size / 1024));
+      fileNameEl.textContent = `${file.name} (${kb} KB)`;
+      filePreview.classList.add("show");
+    }
+
+    function addUserBubble(text, file) {
+      if (welcome) welcome.remove();
+      const div = document.createElement("div");
+      div.className = "msg user";
+      const label = file ? `[Attached: ${file.name}]\n` : "";
+      div.textContent = label + (text || "Explain this document.");
+      chat.appendChild(div);
+      scrollToBottom();
+    }
+
+    function addLoading() {
+      const div = document.createElement("div");
+      div.className = "msg bot loading";
+      div.setAttribute("role", "status");
+      const text = document.createElement("span");
+      text.textContent = selectedFile ? "Reading document" : "Checking the law";
+      div.appendChild(text);
+      for (let i = 0; i < 3; i++) {
+        const dot = document.createElement("span");
+        dot.className = "dot";
+        div.appendChild(dot);
+      }
+      chat.appendChild(div);
+      scrollToBottom();
+      return div;
+    }
+
+    function addBotBubble(data) {
+      const div = document.createElement("div");
+      div.className = "msg bot";
+
+      if (data.doc_type) {
+        const tag = document.createElement("span");
+        tag.className = "meta-tag";
+        const typeLabel = {
+          typed_pdf: "Typed PDF",
+          scanned_pdf: "Scanned PDF",
+          mixed_pdf: "Mixed PDF",
+          image: "Photo / Image",
+        }[data.doc_type] || data.doc_type;
+        tag.textContent = `${typeLabel} · ${data.page_count} page${data.page_count === 1 ? "" : "s"}`;
+        div.appendChild(tag);
+      }
+
+      const body = document.createElement("div");
+      body.textContent = data.answer || "";
+      div.appendChild(body);
+
+      if (Array.isArray(data.citations) && data.citations.length > 0) {
+        const citeBox = document.createElement("div");
+        citeBox.className = "citations";
+        for (const c of data.citations) {
+          const pill = document.createElement("span");
+          pill.className = "cite-pill";
+          const part = c.part ? ` (${c.part})` : "";
+          pill.textContent = `${c.short_name || c.act_name} s.${c.section}${part} · p.${c.page_start}`;
+          pill.title = `${c.act_name} — ${c.title}`;
+          citeBox.appendChild(pill);
+        }
+        div.appendChild(citeBox);
+      }
+
+      chat.appendChild(div);
+      scrollToBottom();
+    }
+
+    function addError(message) {
+      if (welcome) welcome.remove();
+      const div = document.createElement("div");
+      div.className = "msg error";
+      div.textContent = message;
+      chat.appendChild(div);
+      scrollToBottom();
+    }
+
+    async function handleSubmit(event) {
+      event.preventDefault();
+      if (busy) return;
+
+      const q = questionEl.value.trim();
+      const lang = languageEl.value;
+      const file = selectedFile;
+
+      if (!file && q.length < 2) {
+        addError("Please type a legal question or attach a PDF/photo.");
+        return;
+      }
+
+      addUserBubble(q, file);
+      questionEl.value = "";
+      questionEl.style.height = "auto";
+      setBusy(true);
+      const loader = addLoading();
+
+      try {
+        let res;
+        if (file) {
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("question", q);
+          fd.append("language", lang);
+          setFile(null);
+          res = await fetch("/upload", { method: "POST", body: fd });
+        } else {
+          res = await fetch("/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: q, language: lang }),
+          });
+        }
+
+        const data = await res.json().catch(() => ({}));
+        loader.remove();
+
+        if (!res.ok) {
+          addError(data.detail || `Request failed (HTTP ${res.status}). Please try again.`);
+        } else {
+          addBotBubble(data);
+        }
+      } catch (_err) {
+        loader.remove();
+        addError("Network error. Please check your connection and try again.");
+      } finally {
+        setBusy(false);
+        questionEl.focus();
+      }
+    }
+
+    fileBtn.addEventListener("click", () => fileInput.click());
+    cameraBtn.addEventListener("click", () => cameraInput.click());
+    fileInput.addEventListener("change", () => setFile(fileInput.files[0] || null));
+    cameraInput.addEventListener("change", () => setFile(cameraInput.files[0] || null));
+    clearFileBtn.addEventListener("click", () => setFile(null));
+    form.addEventListener("submit", handleSubmit);
+
+    questionEl.addEventListener("input", () => {
+      questionEl.style.height = "auto";
+      questionEl.style.height = Math.min(questionEl.scrollHeight, 120) + "px";
+    });
+    questionEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+
+    document.querySelectorAll(".chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        questionEl.value = btn.dataset.q;
+        form.requestSubmit();
+      });
+    });
+  </script>
+</body>
+</html>
