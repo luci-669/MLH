@@ -6,7 +6,7 @@ import re
 from functools import lru_cache
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 
 from mlh.llm import (
@@ -15,10 +15,12 @@ from mlh.llm import (
     APP_TAGLINE,
     GemmaBusyError,
     MissingAPIKeyError,
+    explain_document,
     generate_legal_answer,
     rewrite_query_for_search,
 )
 from mlh.search import LawSearchIndex, _extract_explicit_refs
+from mlh.uploads import MAX_UPLOAD_BYTES, UploadValidationError, prepare_upload
 
 LEGAL_NOTE = "Legal information, not legal advice. Free legal aid: 15100. Emergency: 112."
 
@@ -100,6 +102,16 @@ class AskResponse(BaseModel):
     note: str = LEGAL_NOTE
 
 
+class UploadResponse(BaseModel):
+    answer: str
+    doc_type: str
+    page_count: int
+    citations: list[Citation]
+    model: str
+    language: str
+    note: str = LEGAL_NOTE
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -166,4 +178,70 @@ def ask(payload: AskRequest) -> AskResponse:
         search_query=search_query,
         model=model_used,
         language=payload.language,
+    )
+
+
+@app.post("/upload", response_model=UploadResponse)
+async def upload(
+    file: UploadFile = File(...),
+    question: str = Form(default=""),
+    language: Literal["auto", "en", "hi", "gu"] = Form(default="auto"),
+) -> UploadResponse:
+    if len(question) > 1000:
+        raise HTTPException(status_code=400, detail="Question is too long (max 1000 characters).")
+
+    raw = await file.read(MAX_UPLOAD_BYTES + 1)
+    await file.close()
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File exceeds the 5 MB limit.")
+
+    try:
+        prepared = prepare_upload(raw)
+    except UploadValidationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    # Pull matching statutory sections when the question or extracted text mentions an Act/section.
+    lookup_text = f"{question} {prepared.text[:1500]}".strip()
+    passages: list[dict] = []
+    if lookup_text:
+        acts, sections = _extract_explicit_refs(lookup_text)
+        if acts or sections:
+            passages = get_index().search(query=lookup_text, top_k=3)
+
+    try:
+        answer, model_used = explain_document(
+            doc_text=prepared.text,
+            images=prepared.images,
+            question=question,
+            language=language,
+            passages=passages,
+        )
+    except MissingAPIKeyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except GemmaBusyError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail="Unable to analyze document right now.") from exc
+
+    citations = [
+        Citation(
+            id=p["id"],
+            act_name=p["act_name"],
+            short_name=p["short_name"],
+            section=p["section"],
+            title=p["title"],
+            page_start=p["page_start"],
+            page_end=p["page_end"],
+            part=p["part"],
+            score=p["score"],
+        )
+        for p in passages
+    ]
+    return UploadResponse(
+        answer=answer,
+        doc_type=prepared.doc_type,
+        page_count=prepared.page_count,
+        citations=citations,
+        model=model_used,
+        language=language,
     )

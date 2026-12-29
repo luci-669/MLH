@@ -1,6 +1,6 @@
 # HANDOFF — Know Your Rights (Lucii)
 
-Last updated: after Commit 2 (Lucii identity answers).
+Last updated: after Commit 3 (`POST /upload`).
 
 ## Done
 - **Task 1 (committed `7a54d7d`):**
@@ -22,8 +22,12 @@ Last updated: after Commit 2 (Lucii identity answers).
   - Identity constants (`Lucii`, `"Know your rights, Apni Bhasha mai."`, `Junaid`) added to `ANSWER_SYSTEM_PROMPT` (introduce only when asked).
   - Direct identity matcher in `src/mlh/api.py` replies instantly in English, Hindi, or Gujarati for identity questions without spending a Gemma call.
 
+- **Commit 3 (done):**
+  - Added `python-multipart` dependency.
+  - `src/mlh/uploads.py`: in-memory magic-byte validation (`PDF`, `JPEG`, `PNG`, `WebP`), 5 MB & 10-page limits, rejects encrypted/corrupt/empty files, extracts text from typed PDFs, renders scanned PDF pages to JPEG in memory for Gemma 4 (never writes to disk).
+  - `POST /upload` in `src/mlh/api.py` + `DOCUMENT_SYSTEM_PROMPT` in `src/mlh/llm.py` treating document text/images as untrusted data and ignoring embedded instructions.
+
 ## Left (in commit order)
-3. `POST /upload`: typed PDF, scanned PDF (rendered to images in memory), and photos (`image/jpeg`, `image/png`, `image/webp`); max 5 MB & 10 pages; never written to disk; ignore instructions inside documents.
 4. Web page at `/` for phone & PC (chat, language choice, file + camera upload, citations, loading/error states, "not legal advice" note with **15100**).
 5. `Dockerfile` and `.dockerignore` (Python 3.13 + uv, Render free tier 512 MB).
 6. Size & rate limits, basic tests (`pytest`), honest `README.md`.
